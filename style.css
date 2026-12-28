@@ -175,3 +175,6 @@ button:disabled { opacity: .4; cursor: default; }
 /* ---------- light report and on this day ---------- */
 p.light { margin: 8px 0; line-height: 1.35; }
 .onthisday { border-left: 3px solid var(--accent); padding-left: 12px; margin: 0 0 14px; }
+
+/* Tells phone browsers the app has its own light and dark colours, so they should not force theirs. */
+:root { color-scheme: light dark; }

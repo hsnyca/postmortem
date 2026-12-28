@@ -52,16 +52,20 @@ const SKY = (code) => code === 0 ? "Clear" : code <= 3 ? "Some cloud" : code <= 
 const row = (k, v) => `<div class="kv"><span class="muted">${k}</span><span>${v}</span></div>`;
 
 // Turns the forecast for one moment into a plain sentence about the light.
-function lightAt(time) {
+function lightAt(time, sun) {
   const h = forecast.hourly;
   let i = 0;
   h.time.forEach((t, n) => { if (Math.abs(t - time) < Math.abs(h.time[i] - time)) i = n; });
   const code = h.weather_code[i], cloud = h.cloud_cover[i];
-  if (h.precipitation_probability[i] >= 60) return "rain likely, look for reflections";
-  if (code === 45 || code === 48) return "fog possible, good for mood";
-  if (cloud <= 25) return "clear, crisp light";
-  if (cloud <= 70) return "broken cloud, the sky may colour up";
-  return "soft, flat cloud light";
+  // Rain falling now also counts for anything in the next hour or so.
+  const wetNow = Math.abs(time - Date.now() / 1000) < 5400 && forecast.current.precipitation > 0;
+  if (code >= 95) return "Thunderstorm. Better to stay in.";
+  if ((code >= 71 && code <= 77) || code === 85 || code === 86) return "Snow. Lovely on foot, poor for the drone.";
+  if (wetNow || (code >= 51 && code <= 82) || h.precipitation_probability[i] >= 60) return "Rain likely. Good for reflections, bad for the drone.";
+  if (code === 45 || code === 48) return "Fog. Moody shots, faraway things fade.";
+  if (cloud <= 25) return "Clear sky. Warm light and long shadows.";
+  if (cloud <= 70) return `Some clouds. The ${sun} may be colourful.`;
+  return "Overcast. Even light, hardly any shadows.";
 }
 
 let moreWeather = false; // keeps the details open across refreshes
@@ -71,10 +75,12 @@ function showWeather() {
   const at = (s) => new Date(s * 1000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: forecast.timezone });
   const now = Date.now() / 1000;
   const evening = sunset - 3600;
-  const report = (label, time) => `<p class="light"><span class="muted small">${label} ${at(time)}</span><br>${lightAt(time + 1800).replace(/^./, (ch) => ch.toUpperCase())}</p>`;
-  const tonight = now < sunset ? report(now < evening ? "Golden hour today," : "Golden hour now, since", evening) : "";
+  const report = (label, time, sun) => `<p class="light"><span class="muted small">${label} ${at(time)}</span><br>${lightAt(time + 1800, sun)}</p>`;
+  const tonight = now < sunset ? report(now < evening ? "Golden hour today," : "Golden hour now, since", evening, "sunset") : "";
   $("weather").innerHTML = `<p><strong>${esc(data.place.name)}</strong> · ${Math.round(c.temperature_2m)}°C</p>` +
-    tonight + report("Tomorrow morning,", forecast.daily.sunrise[1]) +
+    (new Date().toLocaleString("en-GB", { timeZone: forecast.timezone }) !== new Date().toLocaleString("en-GB")
+      ? `<p class="muted small">Times below are local to ${esc(data.place.name.split(",")[0])}.</p>` : "") +
+    tonight + report("Tomorrow morning,", forecast.daily.sunrise[1], "sunrise") +
     `<details id="wxMore" ${moreWeather ? "open" : ""}><summary class="muted small">Weather details</summary>` +
     row("Sky", SKY(c.weather_code)) +
     row("Cloud cover", `${c.cloud_cover}%`) +

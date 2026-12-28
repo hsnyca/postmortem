@@ -183,7 +183,9 @@ function showBreakdown(s, values) {
     list.map(([v, n]) => `<div class="bar">${barRow(s.fmt(v), n, list[0][1])}</div>`).join("") : "";
   const fits = box.getBoundingClientRect().bottom + scrollY <= innerHeight;
   const ranges = new Set(values.map((v) => RANGES[s.id].find(([limit]) => v <= limit)[1]));
-  if (!fits && ranges.size < list.length) box.innerHTML = breakdown(s, values);
+  // Phones scroll anyway, so only group a really long list there.
+  const phone = innerWidth < 760;
+  if ((phone ? list.length > 10 : !fits) && ranges.size < list.length) box.innerHTML = breakdown(s, values);
 }
 function breakdown(s, values) {
   if (!values.length) return "";
