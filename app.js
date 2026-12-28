@@ -1,0 +1,508 @@
+const $ = (id) => document.getElementById(id);
+const KEY = "postmortem.v1";
+
+// ---------- storage ----------
+const blank = () => ({ photos: {}, types: {}, done: [], seen: { walk: [], drone: [] }, themes: [], notes: "", pages: [""], place: null });
+let data = blank();
+try { data = { ...blank(), ...JSON.parse(localStorage.getItem(KEY)) }; } catch {}
+let demo = null; // sample data lives only in memory
+
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(data)); return true; }
+  catch { $("status").textContent = "Could not save in this browser. Use Back up to keep your data."; return false; }
+}
+
+// ---------- settings ----------
+const shutterText = (s) => (s >= 1 ? `${+s.toFixed(1)}s` : `1/${Math.round(1 / s)}`);
+const SETTINGS = [
+  { id: "focal", name: "Focal length", fmt: (v) => `${v} mm` },
+  { id: "aperture", name: "Aperture", fmt: (v) => `f/${v}` },
+  { id: "shutter", name: "Shutter", fmt: shutterText, log: true },
+  { id: "iso", name: "ISO", fmt: (v) => `${v}`, log: true },
+  { id: "hour", name: "Time of day", fmt: (v) => `${String(v).padStart(2, "0")}:00` },
+  { id: "altitude", name: "Altitude", fmt: (v) => `${v} m`, only: "drone" },
+];
+
+const DRONE = /dji|autel|parrot|skydio|hasselblad l\dd|^fc\d{3,4}/i;
+const typeOf = (p) => data.types[p.device] || (DRONE.test(p.device) ? "drone" : "camera");
+
+const num = (v) => { const n = parseFloat(v); return Number.isFinite(n) ? n : null; };
+const positive = (v) => (num(v) > 0 ? num(v) : null);
+const round = (v, d = 1) => (v == null ? null : +v.toFixed(d));
+
+// Turns raw EXIF/XMP tags into the small record we keep. Photos are not stored.
+function toRecord(t) {
+  const taken = t.DateTimeOriginal || t.CreateDate;
+  // EXIF text looks like "2026:12:26 16:11:05"; keep the camera's own clock.
+  const m = /^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d):(\d\d)/.exec(taken || "");
+  const device = [t.Make, t.Model].filter(Boolean).join(" ").trim() || "Unknown device";
+  const rec = {
+    device,
+    date: m ? `${m[1]}-${m[2]}-${m[3]}` : null,
+    hour: m ? +m[4] : null,
+    focal: round(positive(t.FocalLength)),
+    aperture: round(positive(t.FNumber)),
+    shutter: positive(t.ExposureTime),
+    iso: positive(Array.isArray(t.ISO) ? t.ISO[0] : t.ISO),
+    altitude: DRONE.test(device) ? round(num(t.RelativeAltitude), 0) : null,
+  };
+  const useful = ["focal", "aperture", "shutter", "iso"].some((k) => rec[k] != null);
+  return useful ? rec : null;
+}
+
+async function addFiles(list) {
+  if (!window.exifr) { $("status").textContent = "The photo reader did not load. Check your connection and refresh."; return; }
+  if (demo) demo = null;
+  let added = 0, repeat = 0, unread = 0;
+  const files = [...list];
+  for (const [i, file] of files.entries()) {
+    $("status").textContent = `Reading ${i + 1} of ${files.length}…`;
+    try {
+      const tags = await exifr.parse(file, { xmp: true, reviveValues: false });
+      const rec = tags && toRecord(tags);
+      if (!rec) { unread++; continue; }
+      const id = [file.name, file.size, rec.date, rec.device].join("|");
+      if (data.photos[id]) repeat++; else { data.photos[id] = rec; added++; }
+    } catch { unread++; }
+  }
+  const parts = [`Added ${added}`];
+  if (repeat) parts.push(`${repeat} already counted`);
+  if (unread) parts.push(`${unread} had no readable settings`);
+  $("status").textContent = parts.join(" · ");
+  save();
+  render();
+}
+
+// ---------- report ----------
+let source = "all", selected = null;
+
+const median = (a) => {
+  const s = [...a].sort((x, y) => x - y), h = s.length >> 1;
+  return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2;
+};
+function counts(values) {
+  const c = new Map();
+  values.forEach((v) => c.set(v, (c.get(v) || 0) + 1));
+  return [...c].sort((a, b) => b[1] - a[1]);
+}
+
+const monthIndex = (date) => +date.slice(0, 4) * 12 + +date.slice(5, 7) - 1;
+const monthName = (i) => new Date(Math.floor(i / 12), i % 12).toLocaleString("en", { month: "short", year: "2-digit" });
+
+// ---------- time period ----------
+let scope = "1y";
+const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const dayIndex = (date) => Date.UTC(+date.slice(0, 4), date.slice(5, 7) - 1, +date.slice(8, 10)) / 864e5;
+const UNITS = {
+  hour: { index: null, label: (i) => `${String(i).padStart(2, "0")}:00` },
+  day: { index: dayIndex, label: (i) => new Date(i * 864e5).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }) },
+  month: { index: monthIndex, label: monthName },
+  year: { index: (date) => +date.slice(0, 4), label: (i) => `${i}` },
+};
+function period() {
+  const now = new Date(), to = iso(now);
+  const back = (days) => iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() - days));
+  if (scope === "1d") return { from: to, to, unit: "hour" };
+  if (scope === "1w") return { from: back(6), to, unit: "day" };
+  if (scope === "1m") return { from: back(29), to, unit: "day" };
+  if (scope === "1y") return { from: iso(new Date(now.getFullYear(), now.getMonth() - 11, 1)), to, unit: "month" };
+  if (scope === "custom") {
+    let a = $("from").value, b = $("to").value || to;
+    if (a && a > b) [a, b] = [b, a];
+    const days = a ? dayIndex(b) - dayIndex(a) + 1 : Infinity;
+    return { from: a, to: b, unit: days === 1 ? "hour" : days <= 92 ? "day" : "month" };
+  }
+  return { from: "", to: "9999-99-99", unit: "month" };
+}
+// Undated photos only count when nothing is being filtered out.
+const inPeriod = (date, p) => (date ? date >= p.from && date <= p.to : scope === "all");
+
+// Points are [bucket, value]. Gaps stay gaps.
+function chart(points, { bars, fmt, log, unit, from, to }) {
+  if (!points.length) return '<p class="muted">No dated photos in this period.</p>';
+  const W = $("chart").clientWidth || 700, H = 220, L = 58, R = 12, T = 10, B = 26;
+  const xs = points.map((p) => p[0]);
+  const { index, label } = UNITS[unit];
+  // Fixed periods show their whole span, including the empty parts.
+  let first = unit === "hour" ? 0 : from ? index(from) : Math.min(...xs);
+  const last = unit === "hour" ? 23 : to < "9999" ? index(to) : Math.max(...xs);
+  if (!from && unit !== "hour" && unit !== "year") first = Math.min(first, last - 5);
+  const scale = log ? Math.log2 : (v) => v;
+  const ys = points.map((p) => scale(p[1]));
+  let lo = bars ? 0 : Math.min(...ys), hi = Math.max(...ys);
+  if (lo === hi) { lo -= 1; hi += 1; }
+  const slot = (W - L - R) / (last - first + 1);
+  const x = (m) => L + (m - first + 0.5) * slot;
+  const y = (v) => T + (1 - (scale(v) - lo) / (hi - lo)) * (H - T - B);
+  const unscale = (v) => (log ? 2 ** v : v);
+  const tidy = (v) => (v >= 1 ? +v.toFixed(1) : +v.toPrecision(2));
+
+  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Trend over time">`;
+  for (const t of [lo, (lo + hi) / 2, hi]) {
+    const py = T + (1 - (t - lo) / (hi - lo)) * (H - T - B);
+    svg += `<line x1="${L}" x2="${W - R}" y1="${py}" y2="${py}" stroke="var(--line)"/>`;
+    svg += `<text x="${L - 8}" y="${py + 4}" text-anchor="end">${fmt(tidy(unscale(t)))}</text>`;
+  }
+  const step = Math.ceil((last - first + 1) / (W < 500 ? 4 : 8)) || 1;
+  for (let m = last; m >= first; m -= step) svg += `<text x="${x(m)}" y="${H - 6}" text-anchor="middle">${label(m)}</text>`;
+  if (!bars) {
+    let d = "", prev = null;
+    for (const [m, v] of points) { d += `${prev === m - 1 ? "L" : "M"}${x(m)} ${y(v)}`; prev = m; }
+    svg += `<path d="${d}" fill="none" stroke="var(--accent)" stroke-width="2"/>`;
+  }
+  for (const [m, v] of points) {
+    const tip = `<title>${label(m)}: ${fmt(tidy(v))}</title>`;
+    const w = Math.max(1, Math.min(slot * 0.6, 40));
+    svg += bars
+      ? `<rect x="${x(m) - w / 2}" y="${y(v)}" width="${w}" height="${H - B - y(v)}" rx="3" fill="var(--accent)">${tip}</rect>`
+      : `<circle cx="${x(m)}" cy="${y(v)}" r="4" fill="var(--accent)">${tip}</circle>`;
+  }
+  return svg + "</svg>";
+}
+
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+// ---------- most used, grouped into ranges ----------
+// Each entry is [upper limit, label]; a value belongs to the first limit it does not exceed.
+const RANGES = {
+  focal: [[9.99, "Under 10 mm"], [23.99, "10–23 mm"], [49.99, "24–49 mm"], [99.99, "50–99 mm"], [Infinity, "100 mm and longer"]],
+  aperture: [[2, "f/2 and wider"], [4, "f/2.1–4"], [8, "f/4.1–8"], [Infinity, "Narrower than f/8"]],
+  shutter: [[1 / 1001, "Faster than 1/1000"], [1 / 251, "1/1000 to just under 1/250"], [1 / 61, "1/250 to just under 1/60"], [0.999, "1/60 to under 1s"], [Infinity, "1s and longer"]],
+  iso: [[100, "ISO 100 and below"], [400, "ISO 101–400"], [1600, "ISO 401–1600"], [6400, "ISO 1601–6400"], [Infinity, "Above ISO 6400"]],
+  hour: [2, 5, 8, 11, 14, 17, 20, 23].map((end) => [end, `${String(end - 2).padStart(2, "0")}:00–${String(end).padStart(2, "0")}:59`]),
+  altitude: [[29, "Under 30 m"], [59, "30–59 m"], [89, "60–89 m"], [119, "90–119 m"], [Infinity, "120 m and higher"]],
+};
+const opened = new Set(); // ranges stay open when the page redraws
+
+const barRow = (label, n, max) => `<span>${label}</span><div><i style="width:${(n / max) * 100}%"></i></div><b>${n}</b>`;
+// Show every exact value if the list fits in the window; group into ranges only if not.
+function showBreakdown(s, values) {
+  const list = counts(values);
+  const box = $("top");
+  box.innerHTML = list.length ? "<p class='muted'>Most used</p>" +
+    list.map(([v, n]) => `<div class="bar">${barRow(s.fmt(v), n, list[0][1])}</div>`).join("") : "";
+  const fits = box.getBoundingClientRect().bottom + scrollY <= innerHeight;
+  const ranges = new Set(values.map((v) => RANGES[s.id].find(([limit]) => v <= limit)[1]));
+  if (!fits && ranges.size < list.length) box.innerHTML = breakdown(s, values);
+}
+function breakdown(s, values) {
+  if (!values.length) return "";
+  const groups = new Map();
+  values.forEach((v) => {
+    const label = RANGES[s.id].find(([limit]) => v <= limit)[1];
+    if (!groups.has(label)) groups.set(label, []);
+    groups.get(label).push(v);
+  });
+  const sorted = [...groups].sort((a, b) => b[1].length - a[1].length);
+  const max = sorted[0][1].length;
+  return "<p class='muted'>Most used. Open a range for exact values.</p>" + sorted.map(([label, list]) => {
+    const key = `${s.id}:${label}`;
+    return `<details class="range" data-key="${key}" ${opened.has(key) ? "open" : ""}><summary class="bar">${barRow(label, list.length, max)}</summary>
+      <div class="exact">${counts(list).map(([v, n]) => `<div class="bar">${barRow(s.fmt(v), n, max)}</div>`).join("")}</div></details>`;
+  }).join("");
+}
+// toggle does not bubble, so listen on the way down.
+$("top").addEventListener("toggle", (e) => {
+  const { key } = e.target.dataset;
+  if (key) opened[e.target.open ? "add" : "delete"](key);
+}, true);
+
+// A short memory from the same date (or that week) in an earlier year.
+function onThisDay() {
+  const line = $("onThisDay"), now = new Date();
+  const photos = Object.values(demo || data.photos).filter((p) => p.date);
+  const oldest = photos.reduce((a, p) => Math.min(a, +p.date.slice(0, 4)), now.getFullYear());
+  for (const spread of [0, 3]) {
+    for (let ago = 1; ago <= now.getFullYear() - oldest; ago++) {
+      const day = dayIndex(iso(new Date(now.getFullYear() - ago, now.getMonth(), now.getDate())));
+      const found = photos.filter((p) => Math.abs(dayIndex(p.date) - day) <= spread);
+      if (!found.length) continue;
+      const top = (k) => counts(found.map((p) => p[k]).filter((v) => v != null))[0]?.[0];
+      const focal = top("focal"), hour = top("hour");
+      line.textContent = `${ago === 1 ? "A year" : `${ago} years`} ago ${spread ? "this week" : "today"}: ${found.length} photo${found.length === 1 ? "" : "s"}` +
+        (focal != null ? `, mostly at ${focal} mm` : "") + (hour != null ? ` around ${String(hour).padStart(2, "0")}:00` : "") + ".";
+      line.hidden = false;
+      return;
+    }
+  }
+  line.hidden = true;
+}
+
+function render() {
+  onThisDay();
+  window.onData?.();
+  const all = Object.values(demo || data.photos);
+  $("empty").hidden = all.length > 0;
+  $("report").hidden = !all.length;
+  $("demoBanner").hidden = !demo;
+  if (!all.length) return;
+
+  const span = period();
+  const photos = all.filter((p) => (source === "all" || typeOf(p) === source) && inPeriod(p.date, span));
+  $("count").textContent = `${photos.length} photo${photos.length === 1 ? "" : "s"}`;
+
+  const usable = SETTINGS.filter((s) => (!s.only || source === s.only) && photos.some((p) => p[s.id] != null));
+  if (!usable.some((s) => s.id === selected)) selected = null;
+
+  $("tiles").innerHTML = usable.map((s) => {
+    const [value] = counts(photos.map((p) => p[s.id]).filter((v) => v != null))[0];
+    return `<button class="tile ${s.id === selected ? "on" : ""}" data-id="${s.id}" aria-pressed="${s.id === selected}">
+      <span>${s.name}</span><strong>${s.fmt(value)}</strong></button>`;
+  }).join("");
+
+  const s = usable.find((x) => x.id === selected);
+  let unit = span.unit;
+  const months = photos.filter((p) => p.date).map((p) => monthIndex(p.date));
+  if (unit === "month" && months.length) {
+    const start = span.from ? monthIndex(span.from) : months.reduce((a, b) => Math.min(a, b));
+    const end = span.to < "9999" ? monthIndex(span.to) : months.reduce((a, b) => Math.max(a, b));
+    // Up to three years by month, fewer on narrow screens; beyond that, by year.
+    const room = Math.max(12, Math.min(36, Math.floor(($("chart").clientWidth || 700) / 22)));
+    if (end - start + 1 > room) unit = "year";
+  }
+  const byMonth = new Map();
+  photos.filter((p) => p.date && (!s || p[s.id] != null)).forEach((p) => {
+    const m = unit === "hour" ? p.hour : UNITS[unit].index(p.date);
+    if (!byMonth.has(m)) byMonth.set(m, []);
+    byMonth.get(m).push(s ? p[s.id] : 1);
+  });
+  // Time of day wraps at midnight, so show its most common hour rather than a median.
+  const summary = (v) => (!s ? v.length : s.id === "hour" ? counts(v)[0][0] : median(v));
+  const points = [...byMonth].sort((a, b) => a[0] - b[0]).map(([m, v]) => [m, summary(v)]);
+
+  $("chartTitle").textContent = s ? `${s.name} over time` : "Shooting activity";
+  $("chartNote").textContent = !s
+    ? `Photos per ${unit}.`
+    : s.id === "hour" ? `Most common hour in each ${unit}.` : `Median for each ${unit}.`;
+  $("chart").innerHTML = chart(points, {
+    bars: !s,
+    unit, from: span.from, to: span.to,
+    log: s?.log,
+    fmt: !s ? (v) => Math.round(v) : s.id === "shutter" ? shutterText : (v) => s.fmt(s.id === "hour" ? Math.round(v) : v),
+  });
+
+  if (s) showBreakdown(s, photos.map((p) => p[s.id]).filter((v) => v != null));
+  else $("top").innerHTML = "";
+
+  $("devices").innerHTML = counts(all.map((p) => p.device)).map(([d, n]) =>
+    `<div class="row"><span>${esc(d)} <span class="muted">(${n})</span></span>
+     <button data-device="${esc(d)}">${typeOf({ device: d })}</button></div>`).join("");
+}
+
+function sample() {
+  const out = {}, now = new Date();
+  const pick = (a) => a[Math.floor(Math.random() * a.length)];
+  for (let i = 0; i < 900; i++) {
+    const drone = Math.random() < 0.3;
+    // Four years of history, with a few recent days so short periods have something to show.
+    const ago = i < 30 ? Math.floor(Math.random() * 7) : Math.floor(Math.random() * 1460);
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ago);
+    out[i] = {
+      device: drone ? "DJI (sample drone)" : "Sample camera",
+      date: iso(d),
+      hour: pick([7, 8, 12, 16, 17, 17, 18]),
+      focal: drone ? 6.7 : pick([23, 35, 35, 35, 50, 85]),
+      aperture: drone ? 1.7 : pick([1.8, 2.8, 4, 5.6, 8]),
+      shutter: pick([1 / 60, 1 / 250, 1 / 500, 1 / 1000]),
+      iso: pick([100, 100, 200, 400, 800, 1600]),
+      altitude: drone ? pick([20, 40, 60, 80, 110]) : null,
+    };
+  }
+  return out;
+}
+
+// ---------- quests ----------
+let kind = "walk", quest = null;
+
+// Milestones only ever unlock; there are no streaks to lose.
+const niceDay = (d) => new Date(d.split("/").reverse().join("-") + "T00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+function achievements() {
+  const first = new Map(); // the first time each quest was completed
+  data.done.forEach((q) => { if (!first.has(q.text)) first.set(q.text, q.date); });
+  const all = [...first];
+  const drone = all.filter(([t]) => CONFIG.quests.drone.includes(t));
+  const walk = all.filter(([t]) => CONFIG.quests.walk.includes(t));
+  return [
+    ["First steps", "Complete a quest", all, 1],
+    ["Warming up", "Complete 3 quests", all, 3],
+    ["Wanderer", "Complete 10 quests", all, 10],
+    ["Cartographer", "Complete 25 quests", all, 25],
+    ["Lift-off", "Complete a drone quest", drone, 1],
+    ["Sky collector", "Complete every drone quest", drone, CONFIG.quests.drone.length],
+    ["Street collector", "Complete every walking quest", walk, CONFIG.quests.walk.length],
+  ].map(([name, how, list, goal]) => ({ name, how, goal, have: Math.min(list.length, goal), date: list[goal - 1]?.[1] }));
+}
+const checkItem = (on, title, detail) =>
+  `<li class="${on ? "" : "locked"}"><span aria-hidden="true">${on ? "☑" : "☐"}</span><div>${title}<br><span class="muted small">${detail}</span></div></li>`;
+
+// Quests were shortened in v1.9; carry earlier progress over to the new wording.
+const RENAMED = {
+  "Pick a colour and follow it for ten minutes.": "Follow one colour for ten minutes.",
+  "Find a reflection that is better than the real thing.": "Find a reflection that beats the real thing.",
+  "Shoot one scene from knee height.": "Shoot a scene from knee height.",
+  "Capture a shadow without the thing casting it.": "Capture a shadow without its owner.",
+  "Take one photo of the oldest electronics you can spot.": "Photograph the oldest electronics you can find.",
+  "Find a pattern, then the thing that breaks it.": "Find a pattern, then what breaks it.",
+  "Turn a corner you usually walk past and shoot what you find.": "Take a turn you usually walk past.",
+  "Find a tiny world: something that looks huge up close.": "Find something tiny that looks huge.",
+  "Shoot your next ten frames at one focal length.": "Shoot ten frames at one focal length.",
+  "Find a letter of the alphabet hiding in the architecture.": "Find a letter hiding in the architecture.",
+  "Find two unrelated things that match: a bike and a door, a sign and a coat.": "Match two unrelated things by shape or colour.",
+  "Find the loneliest object on the street and give it a portrait.": "Give the loneliest object a portrait.",
+  "Shoot through something: glass, leaves, a fence, steam.": "Shoot through glass, leaves, a fence or steam.",
+  "Photograph the future as someone imagined it decades ago.": "Photograph the future as the past imagined it.",
+  "Look up. Make a picture using mostly sky.": "Look up. Fill the frame mostly with sky.",
+  "Find nature winning a slow argument with concrete.": "Find nature winning against concrete.",
+  "Capture movement and stillness in one frame.": "Capture movement and stillness together.",
+  "Photograph an antenna, meter or junction box as if it were sculpture.": "Shoot a junction box as if it were sculpture.",
+  "Where it is legal and safe, find a shape that only exists from above.": "Find a shape that only exists from above.",
+  "Where it is legal and safe, shoot a long shadow straight down.": "Shoot a long shadow from straight above.",
+  "Where it is legal and safe, find the line where two textures meet.": "Find the line where two textures meet.",
+  "Where it is legal and safe, make a familiar place look like a map.": "Make a familiar place look like a map.",
+  "Where it is legal and safe, look straight down and find symmetry.": "Look straight down and find symmetry.",
+  "Where it is legal and safe, shoot one colour field with a single interruption.": "One colour field, one interruption.",
+  "Where it is legal and safe, find a path and let it lead the frame.": "Let a path lead the frame.",
+  "Where it is legal and safe, make something large look like a circuit board.": "Make something large look like a circuit board.",
+  "Where it is legal and safe, catch the pattern water makes around an edge.": "Catch the pattern water makes at an edge.",
+  "Where it is legal and safe, find a rooftop or field that looks like abstract art.": "Find a rooftop or field that looks abstract.",
+  "Where it is legal and safe, shoot the same subject from low and from high.": "Shoot one subject from low and from high.",
+  "Where it is legal and safe, find a grid with one square that disobeys.": "Find a grid with one square that disobeys."
+};
+function renameQuests() {
+  const now = (text) => RENAMED[text] || text;
+  data.done.forEach((q) => (q.text = now(q.text)));
+  for (const kind in data.seen || {}) data.seen[kind] = data.seen[kind].map(now);
+}
+
+function renderQuests() {
+  renameQuests();
+  showQuest();
+  window.onData?.();
+  $("questSummary").textContent = `Completed (${data.done.length})`;
+  const badges = achievements().map((a) =>
+    checkItem(Boolean(a.date), a.name, a.date ? `${a.how} · ${niceDay(a.date)}` : `${a.how} · ${a.have}/${a.goal}`)).join("");
+  const done = data.done.slice().reverse().map((q) => checkItem(true, esc(q.text), niceDay(q.date))).join("");
+  $("questLog").innerHTML = `<h3>Achievements</h3><ul class="checks">${badges}</ul>
+    <h3>Quests</h3><ul class="checks">${done || "<li class='muted'>Your finished quests will appear here.</li>"}</ul>`;
+}
+// No quest comes back until every other one of its kind has had a turn.
+// Each tab remembers its quest until you roll another one.
+function showQuest() {
+  const current = data.current?.[kind];
+  quest = current?.text || null;
+  $("questText").textContent = !current ? "Roll for a small reason to go outside."
+    : current.done ? "Nice one. Roll again whenever you like." : current.text;
+  $("done").disabled = !current || current.done;
+}
+
+function roll() {
+  const pool = CONFIG.quests[kind];
+  data.seen ||= {};
+  let seen = data.seen[kind] || [];
+  let fresh = pool.filter((q) => !seen.includes(q) && !data.done.some((d) => d.text === q));
+  if (!fresh.length) fresh = pool.filter((q) => !seen.includes(q));
+  if (!fresh.length) { seen = []; fresh = pool.filter((q) => q !== quest); }
+  quest = fresh[Math.floor(Math.random() * fresh.length)] || pool[0];
+  data.seen[kind] = [...seen, quest];
+  data.current ||= {};
+  data.current[kind] = { text: quest, done: false };
+  save();
+  showQuest();
+}
+
+// ---------- events ----------
+function segment(id, onPick) {
+  $(id).addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    $(id).querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
+    onPick(b.dataset.v);
+  });
+}
+segment("questKind", (v) => {
+  kind = v;
+  $("questHint").textContent = v === "drone" ? "Fly only where legal and safe." : "No rush. Any day counts.";
+  showQuest();
+});
+segment("source", (v) => { source = v; render(); });
+// The period buttons in the middle and in Range stay in step.
+document.querySelectorAll(".scope").forEach((group) => group.addEventListener("click", (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  scope = b.dataset.v;
+  document.querySelectorAll(".scope button").forEach((x) => x.classList.toggle("on", x.dataset.v === scope));
+  $("custom").hidden = scope !== "custom";
+  render();
+  window.onData?.();
+}));
+$("roll").onclick = roll;
+$("done").onclick = () => {
+  data.done.push({ text: quest, date: new Date().toLocaleDateString("en-GB") });
+  if (data.current?.[kind]) data.current[kind].done = true;
+  save(); renderQuests();
+};
+$("tiles").onclick = (e) => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  selected = selected === b.dataset.id ? null : b.dataset.id;
+  render();
+};
+$("devices").onclick = (e) => {
+  const d = e.target.dataset.device;
+  if (d === undefined) return;
+  data.types[d] = typeOf({ device: d }) === "drone" ? "camera" : "drone";
+  save(); render();
+};
+$("files").onchange = (e) => { addFiles(e.target.files).then(() => (e.target.value = "")); };
+$("drop").ondragover = (e) => { e.preventDefault(); $("drop").classList.add("over"); };
+$("drop").ondragleave = () => $("drop").classList.remove("over");
+$("drop").ondrop = (e) => { e.preventDefault(); $("drop").classList.remove("over"); addFiles(e.dataTransfer.files); };
+// A photo dropped outside the box should not replace the page.
+addEventListener("dragover", (e) => e.preventDefault());
+addEventListener("drop", (e) => e.preventDefault());
+
+$("demo").onclick = () => { demo = sample(); render(); };
+$("exitDemo").onclick = () => { demo = null; render(); };
+$("backup").onclick = () => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: "application/json" }));
+  a.download = "photo-postmortem-backup.json";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+// Restore merges with what is already here. Fields are re-checked so a bad file cannot inject markup.
+$("restore").onchange = async (e) => {
+  try {
+    const inData = JSON.parse(await e.target.files[0].text());
+    if (!inData || typeof inData.photos !== "object") throw new Error();
+    for (const [id, p] of Object.entries(inData.photos)) {
+      const rec = { device: String(p.device), date: /^\d{4}-\d\d-\d\d$/.test(p.date) ? p.date : null };
+      SETTINGS.forEach((s) => (rec[s.id] = typeof p[s.id] === "number" ? p[s.id] : null));
+      data.photos[id] = rec;
+    }
+    for (const [d, t] of Object.entries(inData.types || {})) if (t === "drone" || t === "camera") data.types[d] = t;
+    const seen = new Set(data.done.map((q) => q.text + q.date));
+    for (const q of inData.done || []) if (!seen.has(q.text + q.date)) data.done.push({ text: String(q.text), date: String(q.date) });
+    for (const text of Array.isArray(inData.pages) ? inData.pages : [inData.notes])
+      if (typeof text === "string" && text && !data.pages.includes(text)) data.pages = [...data.pages.filter(Boolean), text];
+    if (!data.place && Number.isFinite(inData.place?.lat) && Number.isFinite(inData.place?.lon)) data.place = { name: String(inData.place.name), lat: inData.place.lat, lon: inData.place.lon };
+    data.themes = mergeThemes(data.themes, inData.themes);
+    demo = null;
+    if (save()) $("status").textContent = "Backup restored.";
+    render(); renderQuests();
+    window.onReset?.();
+  } catch { $("status").textContent = "That file is not a valid backup."; }
+  e.target.value = "";
+};
+$("clear").onclick = () => {
+  if (!confirm("Erase all saved photo data, quest history, notes, themes and place?")) return;
+  data = blank(); demo = null; selected = null;
+  save(); render(); renderQuests();
+  window.onReset?.();
+  $("status").textContent = "";
+};
+$("version").onclick = () => { $("gift").textContent = CONFIG.birthdayMessage; $("changelog").showModal(); };
+
+addEventListener("resize", render);
+render();
+renderQuests();

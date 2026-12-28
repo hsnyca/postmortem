@@ -1,0 +1,214 @@
+// Side panels: clock, weather, nearby spots, range and notes.
+let forecast = null;
+
+// Each search shows a new set; the arrows walk back through earlier ones.
+const PER_SET = 5;
+let spotPool = [], spotSets = [], spotIndex = 0, spotTotal = 0;
+function showSpots() {
+  // Places of the same kind sit together under one heading.
+  $("spots").innerHTML = ["Viewpoint", "Landmark", "Park"].map((kind) => {
+    const group = spotSets[spotIndex].filter((s) => s.kind === kind);
+    return group.length ? `<li class="kind muted small">${kind}s</li>` + group.map((s) => s.html).join("") : "";
+  }).join("");
+  $("spots").classList.add("paged");
+  $("pager").hidden = false;
+  $("pageText").textContent = `Set ${spotIndex + 1} of ${spotSets.length}`;
+  $("prevSpots").disabled = spotIndex === 0;
+  $("nextSpots").disabled = spotIndex >= spotSets.length - 1;
+}
+function newSet() {
+  spotSets.push(spotPool.splice(0, PER_SET));
+  spotIndex = spotSets.length - 1;
+  showSpots();
+  $("findSpots").textContent = spotPool.length ? "New spots" : `All ${spotTotal} seen`;
+  $("findSpots").disabled = !spotPool.length;
+}
+// Clears the history and shows a message instead.
+function setSpots(lines) {
+  spotPool = []; spotSets = [];
+  $("spots").innerHTML = lines.join("");
+  $("spots").classList.remove("paged");
+  $("pager").hidden = true;
+  $("findSpots").textContent = "Find spots";
+  $("findSpots").disabled = false;
+}
+$("prevSpots").onclick = () => { spotIndex--; showSpots(); };
+$("nextSpots").onclick = () => { spotIndex++; showSpots(); };
+
+async function getJSON(url) {
+  const res = await fetch(url, { signal: AbortSignal.timeout(20000) });
+  if (!res.ok) throw new Error(res.status);
+  return res.json();
+}
+
+function tick() {
+  const now = new Date(), h = now.getHours();
+  $("clock").textContent = now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  $("dateText").textContent = now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+  document.documentElement.dataset.time = h < 5 || h >= 20 ? "night" : h < 9 ? "dawn" : h >= 16 ? "dusk" : "day";
+}
+
+const SKY = (code) => code === 0 ? "Clear" : code <= 3 ? "Some cloud" : code <= 48 ? "Fog" : code <= 67 ? "Rain" : code <= 77 ? "Snow" : code <= 82 ? "Showers" : code <= 86 ? "Snow showers" : "Thunderstorm";
+const row = (k, v) => `<div class="kv"><span class="muted">${k}</span><span>${v}</span></div>`;
+
+// Turns the forecast for one moment into a plain sentence about the light.
+function lightAt(time) {
+  const h = forecast.hourly;
+  let i = 0;
+  h.time.forEach((t, n) => { if (Math.abs(t - time) < Math.abs(h.time[i] - time)) i = n; });
+  const code = h.weather_code[i], cloud = h.cloud_cover[i];
+  if (h.precipitation_probability[i] >= 60) return "rain likely, look for reflections";
+  if (code === 45 || code === 48) return "fog possible, good for mood";
+  if (cloud <= 25) return "clear, crisp light";
+  if (cloud <= 70) return "broken cloud, the sky may colour up";
+  return "soft, flat cloud light";
+}
+
+let moreWeather = false; // keeps the details open across refreshes
+function showWeather() {
+  if (!forecast) return;
+  const c = forecast.current, sunset = forecast.daily.sunset[0], rise = forecast.daily.sunrise[0];
+  const at = (s) => new Date(s * 1000).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: forecast.timezone });
+  const now = Date.now() / 1000;
+  const evening = sunset - 3600;
+  const report = (label, time) => `<p class="light"><span class="muted small">${label} ${at(time)}</span><br>${lightAt(time + 1800).replace(/^./, (ch) => ch.toUpperCase())}</p>`;
+  const tonight = now < sunset ? report(now < evening ? "Golden hour today," : "Golden hour now, since", evening) : "";
+  $("weather").innerHTML = `<p><strong>${esc(data.place.name)}</strong> · ${Math.round(c.temperature_2m)}°C</p>` +
+    tonight + report("Tomorrow morning,", forecast.daily.sunrise[1]) +
+    `<details id="wxMore" ${moreWeather ? "open" : ""}><summary class="muted small">Weather details</summary>` +
+    row("Sky", SKY(c.weather_code)) +
+    row("Cloud cover", `${c.cloud_cover}%`) +
+    row("Precipitation", `${c.precipitation} mm`) +
+    (c.visibility != null ? row("Visibility", `${Math.round(c.visibility / 1000)} km`) : "") +
+    row("Wind / gusts", `${Math.round(c.wind_speed_10m)} / ${Math.round(c.wind_gusts_10m)} km/h`) +
+    row("Sunrise", at(rise)) + row("Sunset", at(sunset)) + `</details>`;
+  $("wxMore").ontoggle = (e) => (moreWeather = e.target.open);
+}
+
+let weatherRequest = 0;
+async function loadWeather() {
+  const mine = ++weatherRequest, place = data.place;
+  forecast = null;
+  $("weather").textContent = "";
+  if (!place) return;
+  $("weather").textContent = "Loading forecast…";
+  try {
+    const result = await getJSON(`https://api.open-meteo.com/v1/forecast?latitude=${place.lat}&longitude=${place.lon}` +
+      "&current=temperature_2m,weather_code,cloud_cover,precipitation,visibility,wind_speed_10m,wind_gusts_10m" +
+      "&hourly=cloud_cover,precipitation_probability,weather_code&daily=sunrise,sunset&forecast_days=2&timezone=auto&timeformat=unixtime");
+    if (mine !== weatherRequest) return; // a newer place was chosen
+    forecast = result;
+    showWeather();
+  } catch {
+    if (mine === weatherRequest) $("weather").textContent = "Could not load the forecast. Set the place again to retry.";
+  }
+}
+
+function setPlace(place) {
+  data.place = place;
+  save();
+  setSpots([]);
+  loadWeather();
+}
+
+$("placeForm").onsubmit = async (e) => {
+  e.preventDefault();
+  $("weather").textContent = "Looking up the city…";
+  try {
+    const found = (await getJSON(`https://geocoding-api.open-meteo.com/v1/search?count=1&name=${encodeURIComponent($("city").value.trim())}`)).results?.[0];
+    if (!found) { $("weather").textContent = "No city by that name."; return; }
+    $("city").value = "";
+    setPlace({ name: [found.name, found.country].filter(Boolean).join(", "), lat: found.latitude, lon: found.longitude });
+  } catch { $("weather").textContent = "Could not search. Check your connection."; }
+};
+
+$("locate").onclick = () => {
+  if (!navigator.geolocation) { $("weather").textContent = "Location is not available. Type a city instead."; return; }
+  $("weather").textContent = "Finding you…";
+  navigator.geolocation.getCurrentPosition(
+    // Rounded to about 1 km before it is saved or sent.
+    ({ coords }) => setPlace({ name: "Your location", lat: +coords.latitude.toFixed(2), lon: +coords.longitude.toFixed(2) }),
+    () => { $("weather").textContent = "Location was not shared. Type a city instead."; },
+    { timeout: 15000 });
+};
+
+$("findSpots").onclick = async () => {
+  const place = data.place;
+  if (spotSets.length) { if (spotPool.length) newSet(); return; }
+  if (!place) { setSpots(["<li>Set a city or location under Today first.</li>"]); return; }
+  setSpots(["<li>Searching…</li>"]);
+  $("findSpots").disabled = true;
+  const near = `(around:5000,${place.lat},${place.lon})`;
+  // Each kind gets its own limit so parks do not crowd out viewpoints.
+  const query = `[out:json][timeout:15];` +
+    `nwr["tourism"="viewpoint"]["name"]${near};out center 60;` +
+    `nwr["historic"~"monument|castle|ruins|tower|fort"]["name"]${near};out center 60;` +
+    `nwr["leisure"="park"]["name"]${near};out center 60;`;
+  try {
+    const found = (await getJSON(`https://overpass-api.de/api/interpreter?data=${encodeURIComponent(query)}`)).elements;
+    if (data.place !== place) return;
+    // The same name can be mapped more than once.
+    const unique = [...new Map(found.map((s) => [s.tags.name, s])).values()];
+    const kinds = { Viewpoint: [], Landmark: [], Park: [] };
+    unique.sort(() => Math.random() - 0.5).forEach((s) => {
+      const lat = s.lat ?? s.center?.lat, lon = s.lon ?? s.center?.lon;
+      const kind = s.tags.tourism === "viewpoint" ? "Viewpoint" : s.tags.historic ? "Landmark" : "Park";
+      kinds[kind].push({ kind, html: `<li><a href="https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=17/${lat}/${lon}" target="_blank" rel="noopener" title="${esc(s.tags.name)}">${esc(s.tags.name)}</a></li>` });
+    });
+    // Deal the kinds out in turn so every set is a mix.
+    while (Object.values(kinds).some((k) => k.length))
+      Object.values(kinds).forEach((k) => k.length && spotPool.push(k.shift()));
+    spotTotal = spotPool.length;
+    if (spotTotal) newSet(); else setSpots(["<li>Nothing named within 5 km.</li>"]);
+  } catch { if (data.place === place) setSpots(["<li>The map service did not answer. Try again in a minute.</li>"]); }
+};
+
+// Range only counts up: no targets, no streaks.
+function renderRange() {
+  const span = period();
+  const photos = Object.values(demo || data.photos).filter((p) => inPeriod(p.date, span));
+  const distinct = (k) => new Set(photos.map((p) => p[k]).filter((v) => v != null)).size;
+  const quests = data.done.filter((q) => inPeriod(q.date.split("/").reverse().join("-"), span)).length;
+  const names = { "1d": "today", "1w": "in the last 7 days", "1m": "in the last 30 days", "1y": "in the last 12 months", all: "over all time", custom: "in your chosen dates" };
+  $("rangeNote").textContent = `Variety you explored ${names[scope]}.`;
+  $("range").innerHTML = row("Focal lengths", distinct("focal")) + row("Hours of the day", distinct("hour")) +
+    row("Days out with a camera", distinct("date")) + row("Quests completed", quests);
+}
+
+// ---------- note pages ----------
+let notePage = 0;
+function showNote() {
+  // Notes saved by earlier versions become the first page.
+  if (!Array.isArray(data.pages) || !data.pages.length) data.pages = [""];
+  if (data.notes) { data.pages = [data.notes, ...data.pages.filter((p) => p && p !== data.notes)]; data.notes = ""; save(); }
+  notePage = Math.max(0, Math.min(notePage, data.pages.length - 1));
+  $("notes").value = data.pages[notePage];
+  $("noteText").textContent = `Page ${notePage + 1} of ${data.pages.length}`;
+  $("prevNote").disabled = notePage === 0;
+  $("nextNote").disabled = notePage === data.pages.length - 1;
+  $("deleteNote").disabled = data.pages.length === 1 && !data.pages[0];
+}
+$("notes").oninput = () => { data.pages[notePage] = $("notes").value; $("deleteNote").disabled = false; save(); };
+$("prevNote").onclick = () => { notePage--; showNote(); };
+$("nextNote").onclick = () => { notePage++; showNote(); };
+$("addNote").onclick = () => { data.pages.push(""); notePage = data.pages.length - 1; save(); showNote(); $("notes").focus(); };
+$("deleteNote").onclick = () => {
+  if (data.pages[notePage] && !confirm("Delete this page of notes?")) return;
+  data.pages.splice(notePage, 1);
+  if (!data.pages.length) data.pages = [""];
+  save(); showNote();
+};
+
+window.onData = renderRange;
+window.onReset = () => {
+  notePage = 0;
+  showNote();
+  setSpots([]);
+  loadWeather();
+};
+
+tick();
+setInterval(() => { tick(); showWeather(); }, 15000);
+setInterval(loadWeather, 30 * 60 * 1000);
+renderRange();
+window.onReset();
