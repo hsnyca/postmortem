@@ -181,7 +181,7 @@ function showBreakdown(s, values) {
   const box = $("top");
   box.innerHTML = list.length ? "<p class='muted'>Most used</p>" +
     list.map(([v, n]) => `<div class="bar">${barRow(s.fmt(v), n, list[0][1])}</div>`).join("") : "";
-  const fits = box.getBoundingClientRect().bottom + scrollY <= innerHeight;
+  const fits = box.getBoundingClientRect().bottom + scrollY <= innerHeight - (innerWidth < 760 ? 0 : $("bar").offsetHeight);
   const ranges = new Set(values.map((v) => RANGES[s.id].find(([limit]) => v <= limit)[1]));
   // Phones scroll anyway, so only group a really long list there.
   const phone = innerWidth < 760;
@@ -232,6 +232,7 @@ function onThisDay() {
 
 function render() {
   onThisDay();
+  window.onExtras?.();
   window.onData?.();
   const all = Object.values(demo || data.photos);
   $("empty").hidden = all.length > 0;

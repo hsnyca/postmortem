@@ -36,6 +36,7 @@
       <p class="muted">What your camera says you did. Photos are read on this device and never uploaded.</p>
     </header>
 
+    <p class="onthisday" id="idea" hidden></p>
     <p class="onthisday" id="onThisDay" hidden></p>
 
     <section class="card" id="drop">
@@ -91,16 +92,6 @@
       </details>
     </section>
 
-    <footer>
-      <button id="backup">Back up</button>
-      <label class="button">Restore<input type="file" id="restore" accept=".json" hidden></label>
-      <button id="clear">Erase all</button>
-      <label class="theme">Colour <select id="theme"><option value="turquoise">Turquoise</option><option value="rose">Rose</option><option value="plum">Plum</option><option value="terracotta">Terracotta</option></select></label>
-      <button id="newTheme">New theme</button>
-      <button id="editTheme" hidden>Edit</button>
-      <button id="deleteTheme" hidden>Delete</button>
-      <button id="version">v2.2.0</button>
-    </footer>
   </main>
   <aside class="side right">
     <section class="card">
@@ -136,6 +127,22 @@
   </aside>
 </div>
 
+      <footer id="bar" aria-label="Options">
+      <button id="backup">Back up</button>
+      <label class="button">Restore<input type="file" id="restore" accept=".json" hidden></label>
+      <button id="clear">Erase all</button>
+      <label class="theme">Colour <select id="theme"><option value="turquoise">Turquoise</option><option value="rose">Rose</option><option value="plum">Plum</option><option value="terracotta">Terracotta</option></select></label>
+      <button id="newTheme">New theme</button>
+      <button id="editTheme" hidden>Edit</button>
+      <button id="deleteTheme" hidden>Delete</button>
+      <span class="spacer"></span>
+      <button id="showIdeas" class="toggle" aria-pressed="true">Ideas</button>
+      <button id="showMemories" class="toggle" aria-pressed="true">Memories</button>
+      <button id="version">v2.3.0</button>
+    </footer>
+  <button id="menu" aria-label="Open options" aria-expanded="false" aria-controls="bar">☰</button>
+  <div id="shade" hidden></div>
+
   <dialog id="themeDialog" aria-label="Custom theme">
     <form id="themeForm">
       <h2>Your theme</h2>
@@ -150,6 +157,7 @@
 
   <dialog id="changelog">
     <h2>Changelog</h2>
+    <p><strong>v2.3.0</strong> Bottom bar, optional ideas and memories.</p>
     <p><strong>v2.2.0</strong> Plainer light report, better phone display.</p>
     <p><strong>v2.1.0</strong> Light report, On this day, install on a phone.</p>
     <p><strong>v2.0.0</strong> Yearly view for long histories, quests stay put.</p>
@@ -172,6 +180,7 @@
   <script src="app.js"></script>
   <script src="side.js"></script>
   <script src="custom.js"></script>
+  <script src="extras.js"></script>
   <script>
     if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js");
   </script>

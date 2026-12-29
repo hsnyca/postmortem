@@ -1,0 +1,90 @@
+// Optional ideas and memories, and the bottom bar (a swipe-in panel on phones).
+let show = { ideas: true, memories: true };
+try { show = { ...show, ...JSON.parse(localStorage.getItem(KEY + ".show")) }; } catch {}
+const asked = new Set(); // explain an empty result only after a button was pressed
+
+// Suggestions come from your own habits. They are invitations, not corrections.
+function ideas() {
+  const all = Object.values(demo || data.photos);
+  const month = iso(new Date(Date.now() - 30 * 864e5));
+  const recent = all.filter((p) => p.date >= month);
+  const set = recent.length >= 10 ? recent : all;
+  const when = set === recent ? "this month" : "so far";
+  if (set.length < 10) return [];
+  const camera = set.filter((p) => typeOf(p) === "camera");
+  const out = [];
+  const habit = (values) => {
+    const c = counts(values.filter((v) => v != null));
+    const total = c.reduce((n, [, k]) => n + k, 0);
+    return c.length > 1 && c[0][1] / total >= 0.5 ? { top: c[0][0], other: c[1][0] } : null;
+  };
+  const focal = habit(camera.map((p) => p.focal));
+  if (focal) out.push(`Most of your camera shots ${when} were at ${focal.top} mm. Fancy a walk at ${focal.other} mm?`);
+  const aperture = habit(camera.map((p) => p.aperture));
+  if (aperture) out.push(`You mostly shot at f/${aperture.top} ${when}. Try a few frames at f/${aperture.other}.`);
+  const block = habit(set.map((p) => (p.hour == null ? null : Math.floor(p.hour / 3) * 3)));
+  if (block) out.push(`You often shoot around ${String(block.top + 1).padStart(2, "0")}:00. How about ${block.top >= 12 ? "a morning" : "an evening"} walk?`);
+  return out;
+}
+
+window.onExtras = () => {
+  const list = show.ideas ? ideas() : [];
+  const idea = $("idea");
+  // One idea a day, so it does not change under your eyes.
+  idea.textContent = list.length ? list[Math.floor(Date.now() / 864e5) % list.length]
+    : "No idea to offer yet. They appear once a habit stands out.";
+  idea.hidden = !show.ideas || (!list.length && !asked.has("ideas"));
+  const memory = $("onThisDay");
+  if (!show.memories) memory.hidden = true;
+  else if (memory.hidden && asked.has("memories")) {
+    memory.textContent = "No photos from this time in earlier years yet.";
+    memory.hidden = false;
+  }
+  $("showIdeas").setAttribute("aria-pressed", show.ideas);
+  $("showMemories").setAttribute("aria-pressed", show.memories);
+};
+
+for (const [id, key] of [["showIdeas", "ideas"], ["showMemories", "memories"]]) {
+  $(id).onclick = () => {
+    show[key] = !show[key];
+    asked.add(key);
+    try { localStorage.setItem(KEY + ".show", JSON.stringify(show)); } catch {}
+    render();
+    if (show[key]) { drawer(false); $(key === "ideas" ? "idea" : "onThisDay").scrollIntoView({ block: "nearest" }); }
+  };
+}
+
+// ---------- phone drawer ----------
+function drawer(open) {
+  document.body.classList.toggle("drawer-open", open);
+  $("shade").hidden = !open;
+  $("menu").setAttribute("aria-expanded", open);
+}
+$("menu").onclick = () => drawer(true);
+$("shade").onclick = () => drawer(false);
+addEventListener("keydown", (e) => { if (e.key === "Escape") drawer(false); });
+$("newTheme").addEventListener("click", () => drawer(false));
+$("editTheme").addEventListener("click", () => drawer(false));
+$("version").addEventListener("click", () => drawer(false));
+$("restore").addEventListener("change", () => {
+  drawer(false);
+  setTimeout(() => $("status").scrollIntoView({ block: "center" }), 300);
+});
+
+// Swipe left to open, right to close. Starting anywhere avoids the phone's own edge gestures.
+let start = null;
+addEventListener("touchstart", (e) => {
+  const busy = e.target.closest("input, textarea, select, dialog, #calendar, #chart");
+  start = busy || e.touches.length > 1 ? null : [e.touches[0].clientX, e.touches[0].clientY];
+}, { passive: true });
+addEventListener("touchend", (e) => {
+  if (!start || innerWidth >= 760) return;
+  const dx = e.changedTouches[0].clientX - start[0], dy = e.changedTouches[0].clientY - start[1];
+  if (Math.abs(dx) > 80 && Math.abs(dx) > 2 * Math.abs(dy)) drawer(dx < 0);
+}, { passive: true });
+
+// Keep the last part of the page clear of the bar, whatever its height.
+new ResizeObserver(() => {
+  document.body.style.paddingBottom = innerWidth < 760 ? "72px" : `${$("bar").offsetHeight}px`;
+}).observe($("bar"));
+render();
