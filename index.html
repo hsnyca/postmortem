@@ -5,7 +5,7 @@
   <meta name="color-scheme" content="light dark">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Photo Postmortem</title>
-  <link rel="stylesheet" href="style.css?v=2.7.0">
+  <link rel="stylesheet" href="style.css?v=2.8.0">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
@@ -144,7 +144,7 @@
       <button id="showIdeas" class="toggle" aria-pressed="true">Ideas</button>
       <button id="showMemories" class="toggle" aria-pressed="true">Memories</button>
       <button id="showLegend">Legend</button>
-      <button id="version">v2.7.0</button>
+      <button id="version">v2.8.0</button>
     </footer>
   <button id="menu" aria-label="Open options" aria-expanded="false" aria-controls="bar">☰</button>
   <div id="shade" hidden></div>
@@ -183,7 +183,9 @@
 
   <dialog id="changelog">
     <h2>Changelog</h2>
-    <p><strong>v2.7.0</strong> Fuller graphs with photo counts.</p>
+    <p><strong>v2.8.0</strong> Even buttons, neater boxes on small screens.</p>
+    <p><strong id="secret">v2.7.0</strong> Fuller graphs with photo counts.</p>
+    <p id="gift" role="status" hidden></p>
     <p><strong>v2.6.0</strong> Legend, spots by type, ideas and memories moved down.</p>
     <p><strong>v2.5.2</strong> Updates no longer mix old and new files.</p>
     <p><strong>v2.5.1</strong> Ideas show more reliably, updates arrive sooner.</p>
@@ -202,17 +204,16 @@
     <p><strong>v1.3.0</strong> Spots under Today, centred stats, cleaner background.</p>
     <p><strong>v1.2.0</strong> Panels moved to the edges. Nearby spots in pages.</p>
     <p><strong>v1.1.0</strong> Side panels: today, spots, quests, range, notes.</p>
-    <p><strong>v1.0.0</strong></p>
-    <p id="gift"></p>
+    <p><strong>v1.0.0</strong> First release: photo settings, graphs and quests.</p>
     <form method="dialog"><button>Close</button></form>
   </dialog>
 
   <script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/full.umd.js"></script>
-  <script src="config.js?v=2.7.0"></script>
-  <script src="app.js?v=2.7.0"></script>
-  <script src="side.js?v=2.7.0"></script>
-  <script src="custom.js?v=2.7.0"></script>
-  <script src="extras.js?v=2.7.0"></script>
+  <script src="config.js?v=2.8.0"></script>
+  <script src="app.js?v=2.8.0"></script>
+  <script src="side.js?v=2.8.0"></script>
+  <script src="custom.js?v=2.8.0"></script>
+  <script src="extras.js?v=2.8.0"></script>
   <script>
     if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js");
   </script>

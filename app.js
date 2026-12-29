@@ -559,7 +559,35 @@ $("clear").onclick = () => {
   window.onReset?.();
   $("status").textContent = "";
 };
-$("version").onclick = () => { $("gift").textContent = CONFIG.birthdayMessage; $("changelog").showModal(); };
+$("version").onclick = () => $("changelog").showModal();
+
+// The birthday message: five taps on v2.7.0 in the changelog.
+let taps = 0;
+$("secret").onclick = () => {
+  if (++taps !== 5) return;
+  $("gift").textContent = CONFIG.birthdayMessage;
+  $("gift").hidden = false;
+  $("gift").scrollIntoView({ block: "nearest" });
+  celebrate();
+};
+$("changelog").addEventListener("close", () => {
+  taps = 0;
+  $("gift").hidden = true;
+  document.querySelectorAll(".confetti").forEach((c) => c.remove());
+});
+// Confetti goes inside the dialog, otherwise it would fall behind it.
+function celebrate() {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const colours = ["var(--accent)", "#f2c14e", "#e86a92", "#7aa2f7", "#8fd19e"];
+  for (let i = 0; i < 90; i++) {
+    const bit = document.createElement("i");
+    bit.className = "confetti";
+    bit.style.cssText = `left:${Math.random() * 100}vw;background:${colours[i % colours.length]};` +
+      `animation-delay:${Math.random() * 0.6}s;animation-duration:${1.8 + Math.random() * 1.6}s;--drift:${Math.random() * 160 - 80}px`;
+    bit.onanimationend = () => bit.remove();
+    $("changelog").append(bit);
+  }
+}
 
 addEventListener("resize", render);
 render();

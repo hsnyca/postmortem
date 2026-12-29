@@ -202,8 +202,8 @@ p.light { margin: 8px 0; line-height: 1.35; }
 .outings { margin: 14px 0 -4px; }
 
 /* ---------- spot types, legend, lines under Devices ---------- */
-.spot-kinds { display: grid; grid-template-columns: auto 1fr auto; gap: 6px; margin-top: 8px; }
-.spot-kinds button { padding: 5px 9px; font-size: .85rem; }
+.spot-kinds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 8px; }
+.spot-kinds button { padding: 5px 2px; font-size: .82rem; white-space: nowrap; }
 .notes-below { margin-top: 16px; }
 .onthisday { scroll-margin-bottom: 80px; }
 #legend { max-width: 520px; max-height: 80vh; }
@@ -215,3 +215,13 @@ p.light { margin: 8px 0; line-height: 1.35; }
 .key { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 10px; font-size: .8rem; color: var(--muted); }
 .key i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; }
 #chart text.count { fill: var(--ink); }
+
+/* ---------- tile text stays inside its box ---------- */
+.tile { min-width: 0; container-type: inline-size; }
+.tile strong { font-size: min(1.3rem, 20cqw); white-space: nowrap; }
+
+/* ---------- hidden birthday message ---------- */
+#secret { user-select: none; touch-action: manipulation; }
+#gift { font-family: Georgia, "Times New Roman", serif; font-size: 1.15rem; color: var(--accent); }
+.confetti { position: fixed; top: -12px; width: 8px; height: 12px; border-radius: 2px; pointer-events: none; animation: fall linear both; }
+@keyframes fall { to { transform: translate(var(--drift), 105vh) rotate(720deg); } }
