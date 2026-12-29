@@ -16,12 +16,12 @@ function ideas() {
   const habit = (values) => {
     const c = counts(values.filter((v) => v != null));
     const total = c.reduce((n, [, k]) => n + k, 0);
-    return c.length > 1 && c[0][1] / total >= 0.5 ? { top: c[0][0], other: c[1][0] } : null;
+    return c.length > 1 ? { top: c[0][0], other: c[1][0], share: Math.round((100 * c[0][1]) / total) } : null;
   };
   const focal = habit(camera.map((p) => p.focal));
-  if (focal) out.push(`Most of your camera shots ${when} were at ${focal.top} mm. Fancy a walk at ${focal.other} mm?`);
+  if (focal) out.push(`${focal.share}% of your camera shots ${when} were at ${focal.top} mm. Fancy a walk at ${focal.other} mm?`);
   const aperture = habit(camera.map((p) => p.aperture));
-  if (aperture) out.push(`You mostly shot at f/${aperture.top} ${when}. Try a few frames at f/${aperture.other}.`);
+  if (aperture) out.push(`f/${aperture.top} led your camera shots ${when} (${aperture.share}%). Try a few frames at f/${aperture.other}.`);
   const block = habit(set.map((p) => (p.hour == null ? null : Math.floor(p.hour / 3) * 3)));
   if (block) out.push(`You often shoot around ${String(block.top + 1).padStart(2, "0")}:00. How about ${block.top >= 12 ? "a morning" : "an evening"} walk?`);
   return out;
@@ -32,7 +32,7 @@ window.onExtras = () => {
   const idea = $("idea");
   // One idea a day, so it does not change under your eyes.
   idea.textContent = list.length ? list[Math.floor(Date.now() / 864e5) % list.length]
-    : "No idea to offer yet. They appear once a habit stands out.";
+    : "No idea yet. It takes at least 10 photos with some variety in their settings.";
   idea.hidden = !show.ideas || (!list.length && !asked.has("ideas"));
   const memory = $("onThisDay");
   if (!show.memories) memory.hidden = true;
