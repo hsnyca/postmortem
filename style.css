@@ -198,3 +198,5 @@ p.light { margin: 8px 0; line-height: 1.35; }
   #shade:not([hidden]) { display: block; position: fixed; z-index: 19; inset: 0; background: rgb(0 0 0 / .4); }
 }
 @media (prefers-reduced-motion: reduce) { #bar { transition: none; } }
+
+.outings { margin: 14px 0 -4px; }

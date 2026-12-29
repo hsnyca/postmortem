@@ -1,39 +1,50 @@
 // Side panels: clock, weather, nearby spots, range and notes.
 let forecast = null;
 
-// Each search shows a new set; the arrows walk back through earlier ones.
-const PER_SET = 5;
-let spotPool = [], spotSets = [], spotIndex = 0, spotTotal = 0;
+// Sets of five are drawn at random; the arrows walk back through the ones already shown.
+const PER_SET = 5, SPOT_CACHE = KEY + ".spots";
+let spotAll = [], spotPool = [], spotSets = [], spotIndex = 0;
 function showSpots() {
   // Places of the same kind sit together under one heading.
   $("spots").innerHTML = ["Viewpoint", "Landmark", "Park"].map((kind) => {
     const group = spotSets[spotIndex].filter((s) => s.kind === kind);
-    return group.length ? `<li class="kind muted small">${kind}s</li>` + group.map((s) => s.html).join("") : "";
+    return group.length ? `<li class="kind muted small">${kind}s</li>` + group.map((s) =>
+      `<li><a href="https://www.openstreetmap.org/?mlat=${s.lat}&mlon=${s.lon}#map=17/${s.lat}/${s.lon}" target="_blank" rel="noopener" title="${esc(s.name)}">${esc(s.name)}</a></li>`).join("") : "";
   }).join("");
   $("spots").classList.add("paged");
   $("pager").hidden = false;
   $("pageText").textContent = `Set ${spotIndex + 1} of ${spotSets.length}`;
   $("prevSpots").disabled = spotIndex === 0;
   $("nextSpots").disabled = spotIndex >= spotSets.length - 1;
+  $("findSpots").textContent = spotPool.length ? "New spots" : `All ${spotAll.length} seen`;
+  $("findSpots").disabled = !spotPool.length;
+  $("resetSpots").hidden = false;
 }
 function newSet() {
-  spotSets.push(spotPool.splice(0, PER_SET));
+  const set = [];
+  while (set.length < PER_SET && spotPool.length) set.push(spotPool.splice(Math.floor(Math.random() * spotPool.length), 1)[0]);
+  spotSets.push(set);
   spotIndex = spotSets.length - 1;
   showSpots();
-  $("findSpots").textContent = spotPool.length ? "New spots" : `All ${spotTotal} seen`;
-  $("findSpots").disabled = !spotPool.length;
 }
-// Clears the history and shows a message instead.
+// Forgets what has been shown and draws again from everything.
+function startOver() {
+  spotPool = [...spotAll];
+  spotSets = [];
+  newSet();
+}
+// Clears the list and shows a message instead.
 function setSpots(lines) {
-  spotPool = []; spotSets = [];
+  spotAll = []; spotPool = []; spotSets = [];
   $("spots").innerHTML = lines.join("");
   $("spots").classList.remove("paged");
-  $("pager").hidden = true;
+  $("pager").hidden = $("resetSpots").hidden = true;
   $("findSpots").textContent = "Find spots";
   $("findSpots").disabled = false;
 }
 $("prevSpots").onclick = () => { spotIndex--; showSpots(); };
 $("nextSpots").onclick = () => { spotIndex++; showSpots(); };
+$("resetSpots").onclick = startOver;
 
 async function getJSON(url) {
   const res = await fetch(url, { signal: AbortSignal.timeout(20000) });
@@ -68,7 +79,6 @@ function lightAt(time, sun) {
   return "Overcast. Even light, hardly any shadows.";
 }
 
-let moreWeather = false; // keeps the details open across refreshes
 function showWeather() {
   if (!forecast) return;
   const c = forecast.current, sunset = forecast.daily.sunset[0], rise = forecast.daily.sunrise[0];
@@ -81,14 +91,11 @@ function showWeather() {
     (new Date().toLocaleString("en-GB", { timeZone: forecast.timezone }) !== new Date().toLocaleString("en-GB")
       ? `<p class="muted small">Times below are local to ${esc(data.place.name.split(",")[0])}.</p>` : "") +
     tonight + report("Tomorrow morning,", forecast.daily.sunrise[1], "sunrise") +
-    `<details id="wxMore" ${moreWeather ? "open" : ""}><summary class="muted small">Weather details</summary>` +
-    row("Sky", SKY(c.weather_code)) +
-    row("Cloud cover", `${c.cloud_cover}%`) +
+    row("Sky", `${SKY(c.weather_code)} (${c.cloud_cover}%)`) +
     row("Precipitation", `${c.precipitation} mm`) +
     (c.visibility != null ? row("Visibility", `${Math.round(c.visibility / 1000)} km`) : "") +
     row("Wind / gusts", `${Math.round(c.wind_speed_10m)} / ${Math.round(c.wind_gusts_10m)} km/h`) +
-    row("Sunrise", at(rise)) + row("Sunset", at(sunset)) + `</details>`;
-  $("wxMore").ontoggle = (e) => (moreWeather = e.target.open);
+    row("Sunrise / sunset", `${at(rise)} / ${at(sunset)}`);
 }
 
 let weatherRequest = 0;
@@ -115,6 +122,7 @@ function setPlace(place) {
   save();
   setSpots([]);
   loadWeather();
+  loadSpots();
 }
 
 $("placeForm").onsubmit = async (e) => {
@@ -138,10 +146,18 @@ $("locate").onclick = () => {
     { timeout: 15000 });
 };
 
-$("findSpots").onclick = async () => {
+// Results are kept for a week, so reopening the app does not query the map service again.
+async function loadSpots() {
   const place = data.place;
-  if (spotSets.length) { if (spotPool.length) newSet(); return; }
-  if (!place) { setSpots(["<li>Set a city or location under Today first.</li>"]); return; }
+  if (!place) return;
+  try {
+    const saved = JSON.parse(localStorage.getItem(SPOT_CACHE));
+    if (saved.lat === place.lat && saved.lon === place.lon && Date.now() - saved.time < 7 * 864e5 && saved.spots.length) {
+      spotAll = saved.spots;
+      startOver();
+      return;
+    }
+  } catch {}
   setSpots(["<li>Searching…</li>"]);
   $("findSpots").disabled = true;
   const near = `(around:5000,${place.lat},${place.lon})`;
@@ -154,19 +170,18 @@ $("findSpots").onclick = async () => {
     const found = (await getJSON(`https://overpass-api.de/api/interpreter?data=${encodeURIComponent(query)}`)).elements;
     if (data.place !== place) return;
     // The same name can be mapped more than once.
-    const unique = [...new Map(found.map((s) => [s.tags.name, s])).values()];
-    const kinds = { Viewpoint: [], Landmark: [], Park: [] };
-    unique.sort(() => Math.random() - 0.5).forEach((s) => {
-      const lat = s.lat ?? s.center?.lat, lon = s.lon ?? s.center?.lon;
-      const kind = s.tags.tourism === "viewpoint" ? "Viewpoint" : s.tags.historic ? "Landmark" : "Park";
-      kinds[kind].push({ kind, html: `<li><a href="https://www.openstreetmap.org/?mlat=${lat}&mlon=${lon}#map=17/${lat}/${lon}" target="_blank" rel="noopener" title="${esc(s.tags.name)}">${esc(s.tags.name)}</a></li>` });
-    });
-    // Deal the kinds out in turn so every set is a mix.
-    while (Object.values(kinds).some((k) => k.length))
-      Object.values(kinds).forEach((k) => k.length && spotPool.push(k.shift()));
-    spotTotal = spotPool.length;
-    if (spotTotal) newSet(); else setSpots(["<li>Nothing named within 5 km.</li>"]);
-  } catch { if (data.place === place) setSpots(["<li>The map service did not answer. Try again in a minute.</li>"]); }
+    spotAll = [...new Map(found.map((s) => [s.tags.name, {
+      name: s.tags.name, lat: Number(s.lat ?? s.center?.lat), lon: Number(s.lon ?? s.center?.lon),
+      kind: s.tags.tourism === "viewpoint" ? "Viewpoint" : s.tags.historic ? "Landmark" : "Park",
+    }])).values()];
+    try { localStorage.setItem(SPOT_CACHE, JSON.stringify({ lat: place.lat, lon: place.lon, time: Date.now(), spots: spotAll })); } catch {}
+    if (spotAll.length) startOver(); else setSpots(["<li>Nothing named within 5 km.</li>"]);
+  } catch { if (data.place === place) setSpots(["<li>The map service did not answer. Press Find spots to retry.</li>"]); }
+}
+$("findSpots").onclick = () => {
+  if (spotSets.length) { if (spotPool.length) newSet(); }
+  else if (data.place) loadSpots();
+  else setSpots(["<li>Set a city or location under Today first.</li>"]);
 };
 
 // Range only counts up: no targets, no streaks.
@@ -211,6 +226,7 @@ window.onReset = () => {
   showNote();
   setSpots([]);
   loadWeather();
+  loadSpots();
 };
 
 tick();

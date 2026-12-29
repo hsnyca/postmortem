@@ -20,11 +20,11 @@
       <p class="muted" id="dateText"></p>
       <form id="placeForm" class="inline"><input id="city" placeholder="City" aria-label="City" required><button>Set</button><button type="button" id="locate" title="Use my location" aria-label="Use my location">⌖</button></form>
       <div id="weather"></div>
-      <p class="muted small">Your place is sent to Open-Meteo.</p>
+      <p class="muted small">Your place is sent to Open-Meteo and OpenStreetMap.</p>
     </section>
     <section class="card">
       <h2>Nearby spots</h2>
-      <button id="findSpots">Find spots</button>
+      <div class="row start"><button id="findSpots">Find spots</button><button id="resetSpots" hidden>Start over</button></div>
       <ul id="spots" class="plain"></ul>
       <div class="pager" id="pager" hidden><button id="prevSpots" aria-label="Previous results">←</button><span class="muted" id="pageText"></span><button id="nextSpots" aria-label="Next results">→</button></div>
       <p class="muted small">Map data © OpenStreetMap contributors. A listing does not mean drones are allowed.</p>
@@ -79,6 +79,7 @@
       </div>
       <p class="muted caption">Your most used settings. Tap one to see it over time.</p>
       <div class="tiles" id="tiles"></div>
+      <p class="muted caption outings" id="outings"></p>
       <div class="card">
         <h2 id="chartTitle"></h2>
         <p class="muted" id="chartNote"></p>
@@ -138,7 +139,7 @@
       <span class="spacer"></span>
       <button id="showIdeas" class="toggle" aria-pressed="true">Ideas</button>
       <button id="showMemories" class="toggle" aria-pressed="true">Memories</button>
-      <button id="version">v2.4.0</button>
+      <button id="version">v2.5.0</button>
     </footer>
   <button id="menu" aria-label="Open options" aria-expanded="false" aria-controls="bar">☰</button>
   <div id="shade" hidden></div>
@@ -157,6 +158,7 @@
 
   <dialog id="changelog">
     <h2>Changelog</h2>
+    <p><strong>v2.5.0</strong> Outings, orientation, spots and weather shown right away.</p>
     <p><strong>v2.4.0</strong> Graphs show only settings you really used.</p>
     <p><strong>v2.3.0</strong> Bottom bar, optional ideas and memories.</p>
     <p><strong>v2.2.0</strong> Plainer light report, better phone display.</p>

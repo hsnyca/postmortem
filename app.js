@@ -20,6 +20,7 @@ const SETTINGS = [
   { id: "shutter", name: "Shutter", fmt: shutterText, log: true },
   { id: "iso", name: "ISO", fmt: (v) => `${v}`, log: true },
   { id: "hour", name: "Time of day", fmt: (v) => `${String(v).padStart(2, "0")}:00` },
+  { id: "orient", name: "Orientation", fmt: (v) => v, only: "notdrone" },
   { id: "altitude", name: "Altitude", fmt: (v) => `${v} m`, only: "drone" },
 ];
 
@@ -31,6 +32,14 @@ const positive = (v) => (num(v) > 0 ? num(v) : null);
 const round = (v, d = 1) => (v == null ? null : +v.toFixed(d));
 
 // Turns raw EXIF/XMP tags into the small record we keep. Photos are not stored.
+// Width and height as the photo is meant to be viewed, so a turned camera counts as portrait.
+function orientation(t) {
+  let w = t.ExifImageWidth || t.PixelXDimension || t.ImageWidth, h = t.ExifImageHeight || t.PixelYDimension || t.ImageHeight;
+  if (!w || !h) return null;
+  if (/90|270/.test(t.Orientation) || (typeof t.Orientation === "number" && t.Orientation >= 5)) [w, h] = [h, w];
+  return w === h ? "Square" : w > h ? "Landscape" : "Portrait";
+}
+
 function toRecord(t) {
   const taken = t.DateTimeOriginal || t.CreateDate;
   // EXIF text looks like "2026:12:26 16:11:05"; keep the camera's own clock.
@@ -40,6 +49,8 @@ function toRecord(t) {
     device,
     date: m ? `${m[1]}-${m[2]}-${m[3]}` : null,
     hour: m ? +m[4] : null,
+    minute: m ? +m[4] * 60 + +m[5] : null,
+    orient: orientation(t),
     focal: round(positive(t.FocalLength)),
     aperture: round(positive(t.FNumber)),
     shutter: positive(t.ExposureTime),
@@ -53,7 +64,7 @@ function toRecord(t) {
 async function addFiles(list) {
   if (!window.exifr) { $("status").textContent = "The photo reader did not load. Check your connection and refresh."; return; }
   if (demo) demo = null;
-  let added = 0, repeat = 0, unread = 0;
+  let added = 0, repeat = 0, updated = 0, unread = 0;
   const files = [...list];
   for (const [i, file] of files.entries()) {
     $("status").textContent = `Reading ${i + 1} of ${files.length}…`;
@@ -62,10 +73,22 @@ async function addFiles(list) {
       const rec = tags && toRecord(tags);
       if (!rec) { unread++; continue; }
       const id = [file.name, file.size, rec.date, rec.device].join("|");
-      if (data.photos[id]) repeat++; else { data.photos[id] = rec; added++; }
+      // Some files carry no dimensions; the browser can measure those itself.
+      if (!rec.orient && window.createImageBitmap) {
+        try {
+          const image = await createImageBitmap(file);
+          rec.orient = orientation({ ImageWidth: image.width, ImageHeight: image.height });
+          image.close();
+        } catch {}
+      }
+      const old = data.photos[id];
+      // Adding a photo again fills in details that older versions did not save.
+      if (!old) added++; else if (JSON.stringify(old) !== JSON.stringify(rec)) updated++; else repeat++;
+      data.photos[id] = rec;
     } catch { unread++; }
   }
   const parts = [`Added ${added}`];
+  if (updated) parts.push(`${updated} updated`);
   if (repeat) parts.push(`${repeat} already counted`);
   if (unread) parts.push(`${unread} had no readable settings`);
   $("status").textContent = parts.join(" · ");
@@ -195,7 +218,7 @@ function showBreakdown(s, values) {
   box.innerHTML = list.length ? "<p class='muted'>Most used</p>" +
     list.map(([v, n]) => `<div class="bar">${barRow(s.fmt(v), n, list[0][1])}</div>`).join("") : "";
   const fits = box.getBoundingClientRect().bottom + scrollY <= innerHeight - (innerWidth < 760 ? 0 : $("bar").offsetHeight);
-  const ranges = new Set(values.map((v) => RANGES[s.id].find(([limit]) => v <= limit)[1]));
+  const ranges = new Set(RANGES[s.id] ? values.map((v) => RANGES[s.id].find(([limit]) => v <= limit)[1]) : values);
   // Phones scroll anyway, so only group a really long list there.
   const phone = innerWidth < 760;
   if ((phone ? list.length > 10 : !fits) && ranges.size < list.length) box.innerHTML = breakdown(s, values);
@@ -243,6 +266,20 @@ function onThisDay() {
   line.hidden = true;
 }
 
+// Photos less than an hour apart belong to the same outing.
+function outingLine(photos) {
+  const times = photos.filter((p) => p.date && p.minute != null).map((p) => dayIndex(p.date) * 1440 + p.minute).sort((a, b) => a - b);
+  if (!times.length) return photos.length ? "Add your photos again to see your outings." : "";
+  const outings = [];
+  for (const t of times) {
+    const last = outings[outings.length - 1];
+    if (last && t - last.end <= 60) { last.end = t; last.n++; } else outings.push({ start: t, end: t, n: 1 });
+  }
+  const minutes = median(outings.map((o) => o.end - o.start)), n = median(outings.map((o) => o.n));
+  const length = minutes < 1 ? "under a minute" : minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
+  return `${outings.length} outing${outings.length === 1 ? "" : "s"} in this period. A typical one: ${length}, ${n} photo${n === 1 ? "" : "s"}.`;
+}
+
 function render() {
   onThisDay();
   window.onExtras?.();
@@ -257,7 +294,7 @@ function render() {
   const photos = all.filter((p) => (source === "all" || typeOf(p) === source) && inPeriod(p.date, span));
   $("count").textContent = `${photos.length} photo${photos.length === 1 ? "" : "s"}`;
 
-  const usable = SETTINGS.filter((s) => (!s.only || source === s.only) && photos.some((p) => p[s.id] != null));
+  const usable = SETTINGS.filter((s) => (!s.only || (s.only === "drone" ? source === "drone" : source !== "drone")) && photos.some((p) => p[s.id] != null));
   if (!usable.some((s) => s.id === selected)) selected = null;
 
   $("tiles").innerHTML = usable.map((s) => {
@@ -284,20 +321,24 @@ function render() {
   });
   // Time of day wraps at midnight, so show its most common hour rather than a median.
   const byUse = s && ["focal", "aperture", "hour"].includes(s.id);
-  const summary = (v) => (!s ? v.length : byUse ? counts(v)[0][0] : median(v));
+  const share = s?.id === "orient";
+  const summary = (v) => (!s ? v.length : share ? Math.round((100 * v.filter((x) => x === "Landscape").length) / v.length) : byUse ? counts(v)[0][0] : median(v));
   const points = [...byMonth].sort((a, b) => a[0] - b[0]).map(([m, v]) => [m, summary(v)]);
 
   $("chartTitle").textContent = s ? `${s.name} over time` : "Shooting activity";
   $("chartNote").textContent = !s
     ? `Photos per ${unit}.`
+    : share ? `Share of landscape photos in each ${unit}.`
     : s.id === "hour" ? `Most common hour in each ${unit}.`
     : byUse ? `Most used in each ${unit}.` : `Typical (middle) value used in each ${unit}.`;
   $("chart").innerHTML = chart(points, {
-    bars: !s,
+    bars: !s || share,
     unit, from: span.from, to: span.to,
     log: s?.log,
-    fmt: !s ? (v) => Math.round(v) : s.id === "shutter" ? shutterText : (v) => s.fmt(s.id === "hour" ? Math.round(v) : v),
+    fmt: !s ? (v) => Math.round(v) : share ? (v) => `${Math.round(v)}%` : s.id === "shutter" ? shutterText : (v) => s.fmt(s.id === "hour" ? Math.round(v) : v),
   });
+
+  $("outings").textContent = outingLine(photos);
 
   if (s) showBreakdown(s, photos.map((p) => p[s.id]).filter((v) => v != null));
   else $("top").innerHTML = "";
@@ -310,15 +351,22 @@ function render() {
 function sample() {
   const out = {}, now = new Date();
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
+  let day, start;
   for (let i = 0; i < 900; i++) {
     const drone = Math.random() < 0.3;
     // Four years of history, with a few recent days so short periods have something to show.
-    const ago = i < 30 ? Math.floor(Math.random() * 7) : Math.floor(Math.random() * 1460);
-    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ago);
+    // Ten photos share each outing's day and hour.
+    if (i % 10 === 0) {
+      const ago = i < 30 ? Math.floor(Math.random() * 7) : Math.floor(Math.random() * 1460);
+      day = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ago);
+      start = pick([7, 8, 12, 16, 17, 17, 18]);
+    }
+    const d = day;
     out[i] = {
       device: drone ? "DJI (sample drone)" : "Sample camera",
       date: iso(d),
-      hour: pick([7, 8, 12, 16, 17, 17, 18]),
+      hour: start,
+      orient: drone ? "Landscape" : pick(["Landscape", "Landscape", "Portrait"]),
       focal: drone ? 6.7 : pick([23, 35, 35, 35, 50, 85]),
       aperture: drone ? 1.7 : pick([1.8, 2.8, 4, 5.6, 8]),
       shutter: pick([1 / 60, 1 / 250, 1 / 500, 1 / 1000]),
@@ -326,6 +374,7 @@ function sample() {
       altitude: drone ? pick([20, 40, 60, 80, 110]) : null,
     };
   }
+  Object.values(out).forEach((p, i) => (p.minute = p.hour * 60 + (i % 10) * 4));
   return out;
 }
 
@@ -496,6 +545,8 @@ $("restore").onchange = async (e) => {
     for (const [id, p] of Object.entries(inData.photos)) {
       const rec = { device: String(p.device), date: /^\d{4}-\d\d-\d\d$/.test(p.date) ? p.date : null };
       SETTINGS.forEach((s) => (rec[s.id] = typeof p[s.id] === "number" ? p[s.id] : null));
+      rec.orient = ["Landscape", "Portrait", "Square"].includes(p.orient) ? p.orient : null;
+      rec.minute = typeof p.minute === "number" ? p.minute : null;
       data.photos[id] = rec;
     }
     for (const [d, t] of Object.entries(inData.types || {})) if (t === "drone" || t === "camera") data.types[d] = t;
@@ -515,6 +566,7 @@ $("restore").onchange = async (e) => {
 $("clear").onclick = () => {
   if (!confirm("Erase all saved photo data, quest history, notes, themes and place?")) return;
   data = blank(); demo = null; selected = null;
+  try { localStorage.removeItem(KEY + ".spots"); } catch {}
   save(); render(); renderQuests();
   window.onReset?.();
   $("status").textContent = "";
