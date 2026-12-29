@@ -140,60 +140,61 @@ function period() {
 // Undated photos only count when nothing is being filtered out.
 const inPeriod = (date, p) => (date ? date >= p.from && date <= p.to : scope === "all");
 
-// Points are [bucket, value]. Gaps stay gaps.
-function chart(points, { bars, fmt, log, unit, from, to }) {
-  if (!points.length) return '<p class="muted">No dated photos in this period.</p>';
-  const W = $("chart").clientWidth || 700, H = 220, L = 58, R = 12, T = 10, B = 26;
-  const xs = points.map((p) => p[0]);
-  const { index, label } = UNITS[unit];
-  // Fixed periods show their whole span, including the empty parts.
-  let first = unit === "hour" ? 0 : from ? index(from) : Math.min(...xs);
-  const last = unit === "hour" ? 23 : to < "9999" ? index(to) : Math.max(...xs);
-  if (!from && unit !== "hour" && unit !== "year") first = Math.min(first, last - 5);
-  const scale = log ? Math.log2 : (v) => v;
-  const ys = points.map((p) => scale(p[1]));
-  let lo = bars ? 0 : Math.min(...ys), hi = Math.max(...ys);
-  if (lo === hi) { lo -= 1; hi += 1; }
-  const slot = (W - L - R) / (last - first + 1);
-  const x = (m) => L + (m - first + 0.5) * slot;
-  const y = (v) => T + (1 - (scale(v) - lo) / (hi - lo)) * (H - T - B);
-  const unscale = (v) => (log ? 2 ** v : v);
-  const tidy = (v) => (v >= 1 ? +v.toFixed(1) : +v.toPrecision(2));
+// One stacked bar per period. Each segment is a setting, or a range when there are too many to tell apart.
+function seriesFor(s, values) {
+  if (!s) return [{ label: "Photos", has: () => true }];
+  const distinct = [...new Set(values)].sort((a, b) => (s.id === "orient" ? a.localeCompare(b) : a - b));
+  if (distinct.length <= 6 || !RANGES[s.id]) return distinct.map((v) => ({ label: s.fmt(v), has: (x) => x === v }));
+  const rangeOf = (v) => RANGES[s.id].find(([limit]) => v <= limit)[1];
+  return RANGES[s.id].map(([, label]) => label).filter((label) => distinct.some((v) => rangeOf(v) === label))
+    .map((label) => ({ label, has: (x) => rangeOf(x) === label }));
+}
+// Days and hours with no photos are left out; months and years keep their gaps.
+const skipsEmpty = (unit) => unit === "day" || unit === "hour";
 
-  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Trend over time">`;
-  let marks = [lo, (lo + hi) / 2, hi].map((t) => ({ t, value: tidy(unscale(t)) }));
-  if (!bars) {
-    let previous = null;
-    marks = [...new Set(points.map((p) => p[1]))].sort((a, b) => a - b)
-      .map((value) => ({ t: scale(value), value }))
-      .filter((mark) => {
-        // Skip labels that would sit on top of each other.
-        const py = (1 - (mark.t - lo) / (hi - lo)) * (H - T - B);
-        if (previous !== null && previous - py < 18) return false;
-        previous = py;
-        return true;
-      });
+function chart(groups, series, { unit, from, to }) {
+  if (!groups.size) return '<p class="muted">No dated photos in this period.</p>';
+  const W = $("chart").clientWidth || 700, H = 236, L = 58, R = 12, T = 10, B = 42;
+  const { index, label } = UNITS[unit];
+  const filled = [...groups.keys()].sort((a, b) => a - b);
+  let buckets = filled;
+  if (!skipsEmpty(unit)) {
+    let first = from ? index(from) : filled[0];
+    const last = to < "9999" ? index(to) : filled[filled.length - 1];
+    if (!from && unit === "month") first = Math.min(first, last - 5);
+    buckets = Array.from({ length: last - first + 1 }, (_, i) => first + i);
   }
-  for (const { t, value } of marks) {
-    const py = T + (1 - (t - lo) / (hi - lo)) * (H - T - B);
-    svg += `<line x1="${L}" x2="${W - R}" y1="${py}" y2="${py}" stroke="var(--line)"/>`;
-    svg += `<text x="${L - 8}" y="${py + 4}" text-anchor="end">${fmt(value)}</text>`;
+  const max = Math.max(...filled.map((k) => groups.get(k).length));
+  const slot = (W - L - R) / Math.max(buckets.length, 6);
+  const start = L + (W - L - R - slot * buckets.length) / 2; // a few bars sit in the middle
+  const x = (i) => start + (i + 0.5) * slot;
+  const h = (n) => (n / max) * (H - T - B);
+  const shade = (i) => `color-mix(in srgb, var(--accent) ${series.length > 1 ? Math.round(30 + (70 * i) / (series.length - 1)) : 100}%, var(--card))`;
+
+  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Photos over time">`;
+  for (const n of [...new Set([0, Math.round(max / 2), max])]) {
+    const py = H - B - h(n);
+    svg += `<line x1="${L}" x2="${W - R}" y1="${py}" y2="${py}" stroke="var(--line)"/><text x="${L - 8}" y="${py + 4}" text-anchor="end">${n}</text>`;
   }
-  const step = Math.ceil((last - first + 1) / (W < 500 ? 4 : 8)) || 1;
-  for (let m = last; m >= first; m -= step) svg += `<text x="${x(m)}" y="${H - 6}" text-anchor="middle">${label(m)}</text>`;
-  if (!bars) {
-    let d = "", prev = null;
-    for (const [m, v] of points) { d += `${prev === m - 1 ? "L" : "M"}${x(m)} ${y(v)}`; prev = m; }
-    svg += `<path d="${d}" fill="none" stroke="var(--accent)" stroke-width="2"/>`;
-  }
-  for (const [m, v] of points) {
-    const tip = `<title>${label(m)}: ${fmt(bars ? tidy(v) : v)}</title>`;
-    const w = Math.max(1, Math.min(slot * 0.6, 40));
-    svg += bars
-      ? `<rect x="${x(m) - w / 2}" y="${y(v)}" width="${w}" height="${H - B - y(v)}" rx="3" fill="var(--accent)">${tip}</rect>`
-      : `<circle cx="${x(m)}" cy="${y(v)}" r="4" fill="var(--accent)">${tip}</circle>`;
-  }
-  return svg + "</svg>";
+  // Two rows under the axis: when, and how many photos.
+  const step = Math.ceil(buckets.length / (W < 500 ? 4 : 8)) || 1;
+  svg += `<text x="${L - 8}" y="${H - 6}" text-anchor="end">photos</text>`;
+  buckets.forEach((key, i) => {
+    const values = groups.get(key) || [], dated = (buckets.length - 1 - i) % step === 0;
+    if (dated) svg += `<text x="${x(i)}" y="${H - 22}" text-anchor="middle">${label(key)}</text>`;
+    if (values.length && (slot >= 24 || dated)) svg += `<text class="count" x="${x(i)}" y="${H - 6}" text-anchor="middle">${values.length}</text>`;
+    let top = H - B;
+    series.forEach((part, n) => {
+      const amount = values.filter(part.has).length;
+      if (!amount) return;
+      const height = h(amount), w = Math.max(1, Math.min(slot * 0.6, 40));
+      top -= height;
+      svg += `<rect x="${x(i) - w / 2}" y="${top}" width="${w}" height="${height}" fill="${shade(n)}"><title>${label(key)}: ${part.label}, ${amount} of ${values.length}</title></rect>`;
+    });
+  });
+  svg += "</svg>";
+  const key = series.length > 1 ? `<div class="key">${series.map((p, i) => `<span><i style="background:${shade(i)}"></i>${p.label}</span>`).join("")}</div>` : "";
+  return key + svg;
 }
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -319,24 +320,11 @@ function render() {
     if (!byMonth.has(m)) byMonth.set(m, []);
     byMonth.get(m).push(s ? p[s.id] : 1);
   });
-  // Time of day wraps at midnight, so show its most common hour rather than a median.
-  const byUse = s && ["focal", "aperture", "hour"].includes(s.id);
-  const share = s?.id === "orient";
-  const summary = (v) => (!s ? v.length : share ? Math.round((100 * v.filter((x) => x === "Landscape").length) / v.length) : byUse ? counts(v)[0][0] : median(v));
-  const points = [...byMonth].sort((a, b) => a[0] - b[0]).map(([m, v]) => [m, summary(v)]);
-
+  const split = s ? ` Split by ${s.id === "iso" ? "ISO" : s.name.toLowerCase()}.` : "";
+  const skipped = skipsEmpty(unit) ? ` ${unit === "day" ? "Days" : "Hours"} without photos are left out.` : "";
   $("chartTitle").textContent = s ? `${s.name} over time` : "Shooting activity";
-  $("chartNote").textContent = !s
-    ? `Photos per ${unit}.`
-    : share ? `Share of landscape photos in each ${unit}.`
-    : s.id === "hour" ? `Most common hour in each ${unit}.`
-    : byUse ? `Most used in each ${unit}.` : `Typical (middle) value used in each ${unit}.`;
-  $("chart").innerHTML = chart(points, {
-    bars: !s || share,
-    unit, from: span.from, to: span.to,
-    log: s?.log,
-    fmt: !s ? (v) => Math.round(v) : share ? (v) => `${Math.round(v)}%` : s.id === "shutter" ? shutterText : (v) => s.fmt(s.id === "hour" ? Math.round(v) : v),
-  });
+  $("chartNote").textContent = `Photos per ${unit}.${split}${skipped}`;
+  $("chart").innerHTML = chart(byMonth, seriesFor(s, [...byMonth.values()].flat()), { unit, from: span.from, to: span.to });
 
   $("outings").textContent = outingLine(photos);
 

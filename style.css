@@ -210,3 +210,8 @@ p.light { margin: 8px 0; line-height: 1.35; }
 #legend dt { font-weight: 600; margin-top: 12px; }
 #legend dd { margin: 2px 0 0; color: var(--muted); font-size: .9rem; }
 #legend form { margin-top: 16px; }
+
+/* ---------- graph key and photo counts ---------- */
+.key { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 10px; font-size: .8rem; color: var(--muted); }
+.key i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 5px; }
+#chart text.count { fill: var(--ink); }
