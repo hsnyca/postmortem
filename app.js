@@ -78,7 +78,7 @@ let source = "all", selected = null;
 
 const median = (a) => {
   const s = [...a].sort((x, y) => x - y), h = s.length >> 1;
-  return s.length % 2 ? s[h] : (s[h - 1] + s[h]) / 2;
+  return s.length % 2 ? s[h] : s[h - 1];
 };
 function counts(values) {
   const c = new Map();
@@ -138,10 +138,23 @@ function chart(points, { bars, fmt, log, unit, from, to }) {
   const tidy = (v) => (v >= 1 ? +v.toFixed(1) : +v.toPrecision(2));
 
   let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Trend over time">`;
-  for (const t of [lo, (lo + hi) / 2, hi]) {
+  let marks = [lo, (lo + hi) / 2, hi].map((t) => ({ t, value: tidy(unscale(t)) }));
+  if (!bars) {
+    let previous = null;
+    marks = [...new Set(points.map((p) => p[1]))].sort((a, b) => a - b)
+      .map((value) => ({ t: scale(value), value }))
+      .filter((mark) => {
+        // Skip labels that would sit on top of each other.
+        const py = (1 - (mark.t - lo) / (hi - lo)) * (H - T - B);
+        if (previous !== null && previous - py < 18) return false;
+        previous = py;
+        return true;
+      });
+  }
+  for (const { t, value } of marks) {
     const py = T + (1 - (t - lo) / (hi - lo)) * (H - T - B);
     svg += `<line x1="${L}" x2="${W - R}" y1="${py}" y2="${py}" stroke="var(--line)"/>`;
-    svg += `<text x="${L - 8}" y="${py + 4}" text-anchor="end">${fmt(tidy(unscale(t)))}</text>`;
+    svg += `<text x="${L - 8}" y="${py + 4}" text-anchor="end">${fmt(value)}</text>`;
   }
   const step = Math.ceil((last - first + 1) / (W < 500 ? 4 : 8)) || 1;
   for (let m = last; m >= first; m -= step) svg += `<text x="${x(m)}" y="${H - 6}" text-anchor="middle">${label(m)}</text>`;
@@ -151,7 +164,7 @@ function chart(points, { bars, fmt, log, unit, from, to }) {
     svg += `<path d="${d}" fill="none" stroke="var(--accent)" stroke-width="2"/>`;
   }
   for (const [m, v] of points) {
-    const tip = `<title>${label(m)}: ${fmt(tidy(v))}</title>`;
+    const tip = `<title>${label(m)}: ${fmt(bars ? tidy(v) : v)}</title>`;
     const w = Math.max(1, Math.min(slot * 0.6, 40));
     svg += bars
       ? `<rect x="${x(m) - w / 2}" y="${y(v)}" width="${w}" height="${H - B - y(v)}" rx="3" fill="var(--accent)">${tip}</rect>`
@@ -270,13 +283,15 @@ function render() {
     byMonth.get(m).push(s ? p[s.id] : 1);
   });
   // Time of day wraps at midnight, so show its most common hour rather than a median.
-  const summary = (v) => (!s ? v.length : s.id === "hour" ? counts(v)[0][0] : median(v));
+  const byUse = s && ["focal", "aperture", "hour"].includes(s.id);
+  const summary = (v) => (!s ? v.length : byUse ? counts(v)[0][0] : median(v));
   const points = [...byMonth].sort((a, b) => a[0] - b[0]).map(([m, v]) => [m, summary(v)]);
 
   $("chartTitle").textContent = s ? `${s.name} over time` : "Shooting activity";
   $("chartNote").textContent = !s
     ? `Photos per ${unit}.`
-    : s.id === "hour" ? `Most common hour in each ${unit}.` : `Median for each ${unit}.`;
+    : s.id === "hour" ? `Most common hour in each ${unit}.`
+    : byUse ? `Most used in each ${unit}.` : `Typical (middle) value used in each ${unit}.`;
   $("chart").innerHTML = chart(points, {
     bars: !s,
     unit, from: span.from, to: span.to,
