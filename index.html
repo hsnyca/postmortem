@@ -5,7 +5,7 @@
   <meta name="color-scheme" content="light dark">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Photo Postmortem</title>
-  <link rel="stylesheet" href="style.css?v=2.5.2">
+  <link rel="stylesheet" href="style.css?v=2.6.0">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
@@ -24,7 +24,8 @@
     </section>
     <section class="card">
       <h2>Nearby spots</h2>
-      <div class="row start"><button id="findSpots">Find spots</button><button id="resetSpots" hidden>Start over</button></div>
+      <div class="spot-kinds" id="spotKinds"><button data-kind="Viewpoint">Views</button><button data-kind="Landmark">Landmarks</button><button data-kind="Park">Parks</button></div>
+      <div class="row start" id="spotActions" hidden><button id="findSpots">New spots</button><button id="resetSpots">Start over</button></div>
       <ul id="spots" class="plain"></ul>
       <div class="pager" id="pager" hidden><button id="prevSpots" aria-label="Previous results">←</button><span class="muted" id="pageText"></span><button id="nextSpots" aria-label="Next results">→</button></div>
       <p class="muted small">Map data © OpenStreetMap contributors. A listing does not mean drones are allowed.</p>
@@ -35,9 +36,8 @@
       <h1>Photo Postmortem</h1>
       <p class="muted">What your camera says you did. Photos are read on this device and never uploaded.</p>
     </header>
-
-    <p class="onthisday" id="idea" hidden></p>
-    <p class="onthisday" id="onThisDay" hidden></p>
+    
+    
 
     <section class="card" id="drop">
       <div class="row">
@@ -93,6 +93,10 @@
       </details>
     </section>
 
+    <div class="notes-below">
+      <p class="onthisday" id="idea" hidden></p>
+      <p class="onthisday" id="onThisDay" hidden></p>
+    </div>
   </main>
   <aside class="side right">
     <section class="card">
@@ -139,10 +143,31 @@
       <span class="spacer"></span>
       <button id="showIdeas" class="toggle" aria-pressed="true">Ideas</button>
       <button id="showMemories" class="toggle" aria-pressed="true">Memories</button>
-      <button id="version">v2.5.2</button>
+      <button id="showLegend">Legend</button>
+      <button id="version">v2.6.0</button>
     </footer>
   <button id="menu" aria-label="Open options" aria-expanded="false" aria-controls="bar">☰</button>
   <div id="shade" hidden></div>
+
+  <dialog id="legend" aria-labelledby="legendTitle">
+    <h2 id="legendTitle">Legend</h2>
+    <p class="muted small">How this app counts and estimates things.</p>
+    <dl>
+      <dt>Outing</dt><dd>A run of photos with no break longer than an hour. Its length runs from the first shot to the last. “Typical” is the middle outing.</dd>
+      <dt>Most used</dt><dd>The single most frequent value in the chosen period and device filter.</dd>
+      <dt>Graph points</dt><dd>Focal length, aperture and hour: most frequent. Shutter, ISO and altitude: median, taking the lower of two middle values. Orientation: share of landscape frames.</dd>
+      <dt>Month or year</dt><dd>Long histories switch to years: beyond three years, or sooner on a narrow screen.</dd>
+      <dt>Focal length</dt><dd>The lens value recorded in the file, not the 35 mm equivalent.</dd>
+      <dt>Time</dt><dd>The capturing device’s clock, with no time zone conversion.</dd>
+      <dt>Altitude</dt><dd>Height relative to the take-off point as the drone recorded it, not above the ground below.</dd>
+      <dt>Golden hour</dt><dd>Estimated as the hour before sunset, not calculated from sun angle. The morning report covers the hour after sunrise.</dd>
+      <dt>Camera or drone</dt><dd>Guessed from the model name; phones count as cameras. Correct it under Devices.</dd>
+      <dt>Range</dt><dd>Distinct focal lengths, hours and shooting days, plus quests completed. Variety, not a score.</dd>
+      <dt>Ideas</dt><dd>Based on the last 30 days if they hold 10 photos or more, otherwise everything.</dd>
+      <dt>Memories</dt><dd>The same date in an earlier year, or failing that within three days of it.</dd>
+    </dl>
+    <form method="dialog"><button>Close</button></form>
+  </dialog>
 
   <dialog id="themeDialog" aria-label="Custom theme">
     <form id="themeForm">
@@ -158,6 +183,7 @@
 
   <dialog id="changelog">
     <h2>Changelog</h2>
+    <p><strong>v2.6.0</strong> Legend, spots by type, ideas and memories moved down.</p>
     <p><strong>v2.5.2</strong> Updates no longer mix old and new files.</p>
     <p><strong>v2.5.1</strong> Ideas show more reliably, updates arrive sooner.</p>
     <p><strong>v2.5.0</strong> Outings, orientation, spots and weather shown right away.</p>
@@ -181,11 +207,11 @@
   </dialog>
 
   <script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/full.umd.js"></script>
-  <script src="config.js?v=2.5.2"></script>
-  <script src="app.js?v=2.5.2"></script>
-  <script src="side.js?v=2.5.2"></script>
-  <script src="custom.js?v=2.5.2"></script>
-  <script src="extras.js?v=2.5.2"></script>
+  <script src="config.js?v=2.6.0"></script>
+  <script src="app.js?v=2.6.0"></script>
+  <script src="side.js?v=2.6.0"></script>
+  <script src="custom.js?v=2.6.0"></script>
+  <script src="extras.js?v=2.6.0"></script>
   <script>
     if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js");
   </script>

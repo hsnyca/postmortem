@@ -1,24 +1,19 @@
 // Side panels: clock, weather, nearby spots, range and notes.
 let forecast = null;
 
-// Sets of five are drawn at random; the arrows walk back through the ones already shown.
+// Pick a type of place, then sets of five are drawn from it at random.
 const PER_SET = 5, SPOT_CACHE = KEY + ".spots";
-let spotAll = [], spotPool = [], spotSets = [], spotIndex = 0;
+let spotAll = [], spotPool = [], spotSets = [], spotIndex = 0, spotKind = null, spotRequest = 0;
 function showSpots() {
-  // Places of the same kind sit together under one heading.
-  $("spots").innerHTML = ["Viewpoint", "Landmark", "Park"].map((kind) => {
-    const group = spotSets[spotIndex].filter((s) => s.kind === kind);
-    return group.length ? `<li class="kind muted small">${kind}s</li>` + group.map((s) =>
-      `<li><a href="https://www.openstreetmap.org/?mlat=${s.lat}&mlon=${s.lon}#map=17/${s.lat}/${s.lon}" target="_blank" rel="noopener" title="${esc(s.name)}">${esc(s.name)}</a></li>`).join("") : "";
-  }).join("");
+  $("spots").innerHTML = `<li class="kind muted small">${spotKind}s</li>` + spotSets[spotIndex].map((s) =>
+    `<li><a href="https://www.openstreetmap.org/?mlat=${s.lat}&mlon=${s.lon}#map=17/${s.lat}/${s.lon}" target="_blank" rel="noopener" title="${esc(s.name)}">${esc(s.name)}</a></li>`).join("");
   $("spots").classList.add("paged");
   $("pager").hidden = false;
   $("pageText").textContent = `Set ${spotIndex + 1} of ${spotSets.length}`;
   $("prevSpots").disabled = spotIndex === 0;
   $("nextSpots").disabled = spotIndex >= spotSets.length - 1;
-  $("findSpots").textContent = spotPool.length ? "New spots" : `All ${spotAll.length} seen`;
+  $("findSpots").textContent = spotPool.length ? "New spots" : `All ${spotSets.flat().length} seen`;
   $("findSpots").disabled = !spotPool.length;
-  $("resetSpots").hidden = false;
 }
 function newSet() {
   const set = [];
@@ -27,24 +22,19 @@ function newSet() {
   spotIndex = spotSets.length - 1;
   showSpots();
 }
-// Forgets what has been shown and draws again from everything.
-function startOver() {
-  spotPool = [...spotAll];
-  spotSets = [];
-  newSet();
-}
-// Clears the list and shows a message instead.
-function setSpots(lines) {
-  spotAll = []; spotPool = []; spotSets = [];
+// Back to the three types, with an optional message.
+function setSpots(lines = []) {
+  spotRequest++;
+  spotPool = []; spotSets = []; spotKind = null;
   $("spots").innerHTML = lines.join("");
   $("spots").classList.remove("paged");
-  $("pager").hidden = $("resetSpots").hidden = true;
-  $("findSpots").textContent = "Find spots";
-  $("findSpots").disabled = false;
+  $("pager").hidden = $("spotActions").hidden = true;
+  $("spotKinds").hidden = false;
 }
 $("prevSpots").onclick = () => { spotIndex--; showSpots(); };
 $("nextSpots").onclick = () => { spotIndex++; showSpots(); };
-$("resetSpots").onclick = startOver;
+$("findSpots").onclick = () => { if (spotPool.length) newSet(); };
+$("resetSpots").onclick = () => setSpots();
 
 async function getJSON(url) {
   const res = await fetch(url, { signal: AbortSignal.timeout(20000) });
@@ -122,7 +112,6 @@ function setPlace(place) {
   save();
   setSpots([]);
   loadWeather();
-  loadSpots();
 }
 
 $("placeForm").onsubmit = async (e) => {
@@ -146,42 +135,44 @@ $("locate").onclick = () => {
     { timeout: 15000 });
 };
 
-// Results are kept for a week, so reopening the app does not query the map service again.
-async function loadSpots() {
-  const place = data.place;
-  if (!place) return;
+// One search covers all three types and is kept for a week.
+async function getSpots(place) {
   try {
     const saved = JSON.parse(localStorage.getItem(SPOT_CACHE));
-    if (saved.lat === place.lat && saved.lon === place.lon && Date.now() - saved.time < 7 * 864e5 && saved.spots.length) {
-      spotAll = saved.spots;
-      startOver();
-      return;
-    }
+    if (saved.lat === place.lat && saved.lon === place.lon && Date.now() - saved.time < 7 * 864e5 && saved.spots.length) return saved.spots;
   } catch {}
-  setSpots(["<li>Searching…</li>"]);
-  $("findSpots").disabled = true;
   const near = `(around:5000,${place.lat},${place.lon})`;
   // Each kind gets its own limit so parks do not crowd out viewpoints.
   const query = `[out:json][timeout:15];` +
     `nwr["tourism"="viewpoint"]["name"]${near};out center 60;` +
     `nwr["historic"~"monument|castle|ruins|tower|fort"]["name"]${near};out center 60;` +
     `nwr["leisure"="park"]["name"]${near};out center 60;`;
-  try {
-    const found = (await getJSON(`https://overpass-api.de/api/interpreter?data=${encodeURIComponent(query)}`)).elements;
-    if (data.place !== place) return;
-    // The same name can be mapped more than once.
-    spotAll = [...new Map(found.map((s) => [s.tags.name, {
-      name: s.tags.name, lat: Number(s.lat ?? s.center?.lat), lon: Number(s.lon ?? s.center?.lon),
-      kind: s.tags.tourism === "viewpoint" ? "Viewpoint" : s.tags.historic ? "Landmark" : "Park",
-    }])).values()];
-    try { localStorage.setItem(SPOT_CACHE, JSON.stringify({ lat: place.lat, lon: place.lon, time: Date.now(), spots: spotAll })); } catch {}
-    if (spotAll.length) startOver(); else setSpots(["<li>Nothing named within 5 km.</li>"]);
-  } catch { if (data.place === place) setSpots(["<li>The map service did not answer. Press Find spots to retry.</li>"]); }
+  const found = (await getJSON(`https://overpass-api.de/api/interpreter?data=${encodeURIComponent(query)}`)).elements;
+  // The same name can be mapped more than once.
+  const spots = [...new Map(found.map((s) => [s.tags.name, {
+    name: s.tags.name, lat: Number(s.lat ?? s.center?.lat), lon: Number(s.lon ?? s.center?.lon),
+    kind: s.tags.tourism === "viewpoint" ? "Viewpoint" : s.tags.historic ? "Landmark" : "Park",
+  }])).values()];
+  try { localStorage.setItem(SPOT_CACHE, JSON.stringify({ lat: place.lat, lon: place.lon, time: Date.now(), spots })); } catch {}
+  return spots;
 }
-$("findSpots").onclick = () => {
-  if (spotSets.length) { if (spotPool.length) newSet(); }
-  else if (data.place) loadSpots();
-  else setSpots(["<li>Set a city or location under Today first.</li>"]);
+$("spotKinds").onclick = async (e) => {
+  const kind = e.target.dataset.kind, place = data.place;
+  if (!kind) return;
+  if (!place) { setSpots(["<li>Set a city or location under Today first.</li>"]); return; }
+  setSpots(["<li>Searching…</li>"]);
+  const mine = spotRequest; // a newer choice or place cancels this one
+  try {
+    const spots = await getSpots(place);
+    if (mine !== spotRequest) return;
+    spotAll = spots.filter((s) => s.kind === kind);
+    if (!spotAll.length) { setSpots([`<li>No named ${kind.toLowerCase()}s within 5 km.</li>`]); return; }
+    spotKind = kind;
+    spotPool = [...spotAll];
+    $("spotKinds").hidden = true;
+    $("spotActions").hidden = false;
+    newSet();
+  } catch { if (mine === spotRequest) setSpots(["<li>The map service did not answer. Try again in a minute.</li>"]); }
 };
 
 // Range only counts up: no targets, no streaks.
@@ -226,7 +217,6 @@ window.onReset = () => {
   showNote();
   setSpots([]);
   loadWeather();
-  loadSpots();
 };
 
 tick();

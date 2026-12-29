@@ -200,3 +200,13 @@ p.light { margin: 8px 0; line-height: 1.35; }
 @media (prefers-reduced-motion: reduce) { #bar { transition: none; } }
 
 .outings { margin: 14px 0 -4px; }
+
+/* ---------- spot types, legend, lines under Devices ---------- */
+.spot-kinds { display: grid; grid-template-columns: auto 1fr auto; gap: 6px; margin-top: 8px; }
+.spot-kinds button { padding: 5px 9px; font-size: .85rem; }
+.notes-below { margin-top: 16px; }
+.onthisday { scroll-margin-bottom: 80px; }
+#legend { max-width: 520px; max-height: 80vh; }
+#legend dt { font-weight: 600; margin-top: 12px; }
+#legend dd { margin: 2px 0 0; color: var(--muted); font-size: .9rem; }
+#legend form { margin-top: 16px; }
