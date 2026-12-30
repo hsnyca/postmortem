@@ -5,7 +5,7 @@
   <meta name="color-scheme" content="light dark">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Photo Postmortem</title>
-  <link rel="stylesheet" href="style.css?v=3.8.0">
+  <link rel="stylesheet" href="style.css?v=3.9.0">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
@@ -80,10 +80,10 @@
       <div class="tiles" id="tiles"></div>
       <p class="muted caption outings" id="outings"></p>
       <div class="card">
-        <h2 id="chartTitle"></h2>
+        <div class="chart-head"><h2 id="chartTitle"></h2><nav id="trail" aria-label="Zoomed period" hidden></nav></div>
         <p class="muted" id="chartNote"></p>
         <div class="row chart-tools">
-          <div class="seg" id="view" role="group" aria-label="Graph type"><button data-v="bars">Bars</button><button data-v="lines">Lines</button><button data-v="donut">Donut</button><button data-v="totals">Totals</button></div>
+          <div class="seg" id="view" role="group" aria-label="Graph type"><button data-v="bars">Bars</button><button data-v="lines">Lines</button><button data-v="donut">Donut</button></div>
           <div class="seg" id="measure" role="group" aria-label="Show as"><button data-v="count">Count</button><button data-v="share">Share</button></div>
         </div>
         <div id="chart"></div>
@@ -148,7 +148,7 @@
       <button id="showIdeas" class="toggle" aria-pressed="true">Ideas</button>
       <button id="showMemories" class="toggle" aria-pressed="true">Memories</button>
       <button id="showLegend" class="toggle" aria-pressed="false">Legend</button>
-      <button id="version">v3.8.0</button>
+      <button id="version">v3.9.0</button>
     </footer>
   <button id="menu" aria-label="Open options" aria-expanded="false" aria-controls="bar">☰</button>
   <div id="shade" hidden></div>
@@ -160,7 +160,8 @@
     <dl>
       <dt>Outing</dt><dd>A run of photos with no break longer than an hour. Its length runs from the first shot to the last. “Typical” is the middle outing.</dd>
       <dt>Most used</dt><dd>The single most frequent value in the chosen period and device filter.</dd>
-      <dt>Graphs</dt><dd>Bars and Lines run over time; Donut and Totals sum up the whole period. Share shows percentages instead of photo counts. With more than five values, the four most used are shown and the rest become “Other”. In day and hour views over time, empty periods are left out.</dd>
+      <dt>Graphs</dt><dd>Bars and Lines run over time; Donut sums up the whole period. Share shows percentages instead of photo counts. With more than five values, the four most used are shown and the rest become “Other”.</dd>
+      <dt>Zooming in</dt><dd>Open a year to see its months, a month for its days, a day for its hours. Click a bar, or tap it and then Open. The whole page follows; use the trail beside the graph title to go back.</dd>
       <dt>Month or year</dt><dd>Long histories switch to years: beyond three years, or sooner on a narrow screen.</dd>
       <dt>Focal length</dt><dd>The lens value recorded in the file, not the 35 mm equivalent.</dd>
       <dt>Time</dt><dd>The capturing device’s clock, with no time zone conversion. Photos are counted by the hour.</dd>
@@ -190,6 +191,7 @@
   <dialog id="changelog">
     <h2>Changelog</h2>
     <div class="log-list">
+    <p><strong>v3.9.0</strong> Open a bar to zoom in. Totals removed.</p>
     <p><strong>v3.8.0</strong> Easier to read graph colours.</p>
     <p><strong>v3.7.0</strong> Graph colours follow your theme.</p>
     <p><strong>v3.6.0</strong> Graph types, count or share, clearer colours.</p>
@@ -227,11 +229,11 @@
   </dialog>
 
   <script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/full.umd.js"></script>
-  <script src="config.js?v=3.8.0"></script>
-  <script src="app.js?v=3.8.0"></script>
-  <script src="side.js?v=3.8.0"></script>
-  <script src="custom.js?v=3.8.0"></script>
-  <script src="extras.js?v=3.8.0"></script>
+  <script src="config.js?v=3.9.0"></script>
+  <script src="app.js?v=3.9.0"></script>
+  <script src="side.js?v=3.9.0"></script>
+  <script src="custom.js?v=3.9.0"></script>
+  <script src="extras.js?v=3.9.0"></script>
   <script>
     if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js");
   </script>

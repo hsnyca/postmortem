@@ -170,13 +170,14 @@ function seriesFor(s, values) {
   }
   return out;
 }
-// Days and hours with no photos are left out; months and years keep their gaps.
-const skipsEmpty = (unit) => unit === "day" || unit === "hour";
+// Days with no photos are left out. Hours always run 00:00–23:00, and months and years keep their gaps.
+const skipsEmpty = (unit) => unit === "day";
 
-// The graph type is remembered. Time of day has its own choice, starting on the 00–23 totals.
+// The graph type is remembered.
 const PREFS = KEY + ".chart";
-const prefs = { view: "bars", hourView: "totals", measure: "count" };
+const prefs = { view: "bars", measure: "count" };
 try { Object.assign(prefs, JSON.parse(localStorage.getItem(PREFS))); } catch {}
+if (!["bars", "lines", "donut"].includes(prefs.view)) prefs.view = "bars";
 
 const photosWord = (n) => `${n} photo${n === 1 ? "" : "s"}`;
 const keyRow = (items) => `<div class="key">${items.map(([colour, text]) => `<span><i style="background:${colour}"></i>${text}</span>`).join("")}</div>`;
@@ -207,16 +208,13 @@ function donut(values, series) {
 }
 
 // groups: bucket -> values. Draws stacked bars or one line per series, as counts or shares.
-function plot(groups, series, buckets, name, { type, share, over }) {
+function plot(groups, series, buckets, name, { type, share, open }) {
   const W = $("chart").clientWidth || 700, H = 220, L = 58, R = 12, T = 10, B = 26;
   const inBucket = buckets.map((key) => groups.get(key) || []);
   const amounts = series.map((p) => inBucket.map((v) => v.filter(p.has).length));
-  const total = inBucket.reduce((n, v) => n + v.length, 0);
-  // A share is of its own period when looking over time, and of everything in the totals view.
-  const base = (i) => (over ? inBucket[i].length : total);
+  const base = (i) => inBucket[i].length; // a share is of its own period
   const size = (n, i) => (share ? (base(i) ? (n / base(i)) * 100 : 0) : n);
-  const max = share
-    ? (over ? 100 : Math.max(...inBucket.map((v, i) => size(v.length, i))))
+  const max = share ? 100
     : Math.max(1, ...(type === "lines" ? amounts.flat() : inBucket.map((v) => v.length)));
   const slot = (W - L - R) / Math.max(buckets.length, 6);
   const start = L + (W - L - R - slot * buckets.length) / 2; // a few bars sit in the middle
@@ -224,7 +222,7 @@ function plot(groups, series, buckets, name, { type, share, over }) {
   // Gridlines sit on round numbers: steps of 1, 2 or 5 (then tens, hundreds), at most four of them.
   let gap = 1;
   for (let i = 0; max / gap > 4; i++) gap *= i % 3 === 1 ? 2.5 : 2;
-  if (share && over) gap = 25;
+  if (share) gap = 25;
   const ceiling = Math.ceil(max / gap) * gap;
   const y = (n) => H - B - (n / ceiling) * (H - T - B);
 
@@ -232,21 +230,21 @@ function plot(groups, series, buckets, name, { type, share, over }) {
   for (let n = 0; n <= ceiling; n += gap) {
     svg += `<line x1="${L}" x2="${W - R}" y1="${y(n)}" y2="${y(n)}" stroke="var(--line)"/><text x="${L - 8}" y="${y(n) + 4}" text-anchor="end">${n}${share ? "%" : ""}</text>`;
   }
-  const step = Math.ceil(buckets.length / (W < 500 ? (over ? 4 : 5) : (over ? 8 : 12))) || 1;
+  const step = Math.ceil(buckets.length / (W < 500 ? 4 : 8)) || 1;
   const hits = [];
   buckets.forEach((key, i) => {
     const count = inBucket[i].length;
-    // Over time, label back from the newest; in totals, from the lowest value.
-    if ((over ? buckets.length - 1 - i : i) % step === 0) svg += `<text x="${x(i)}" y="${H - 6}" text-anchor="middle">${name(key)}</text>`;
+    if ((buckets.length - 1 - i) % step === 0) // label back from the newest
+      svg += `<text x="${x(i)}" y="${H - 6}" text-anchor="middle">${name(key)}</text>`;
     if (!count) return;
-    const lines = [`${name(key)}, ${photosWord(count)}${share && !over ? `, ${Math.round(size(count, i))}%` : ""}`];
+    const lines = [`${name(key)}, ${photosWord(count)}`];
     let stacked = 0;
     const w = Math.max(1, Math.min(slot * 0.6, 40));
     series.forEach((part, n) => {
       const amount = amounts[n][i];
       if (!amount) return;
       if (series.length > 1 && !(amount === count && part.label === name(key))) {
-        lines.push(`${part.label}: ${amount}${share && over ? ` (${Math.round(size(amount, i))}%)` : ""}`);
+        lines.push(`${part.label}: ${amount}${share ? ` (${Math.round(size(amount, i))}%)` : ""}`);
       }
       if (type === "lines") return;
       const value = size(amount, i);
@@ -255,7 +253,7 @@ function plot(groups, series, buckets, name, { type, share, over }) {
     });
     // The hover and tap area hugs the bar (the whole column for lines) and stays inside the graph.
     const hitW = Math.min(slot, w + 8), top = type === "lines" ? T : Math.max(0, Math.min(y(size(count, i)) - 4, H - B - 28));
-    hits.push(`<rect class="hit" x="${x(i) - hitW / 2}" y="${top}" width="${hitW}" height="${H - B - top}" rx="4" data-tip="${lines.join("\n")}"/>`);
+    hits.push(`<rect class="hit" x="${x(i) - hitW / 2}" y="${top}" width="${hitW}" height="${H - B - top}" rx="4" data-tip="${lines.join("\n")}"${open ? ` data-open="${key}"` : ""}/>`);
   });
   if (type === "lines") {
     [...series.entries()].reverse().forEach(([n, part]) => {
@@ -276,7 +274,7 @@ function plot(groups, series, buckets, name, { type, share, over }) {
 
 // Draws the card for the selected setting (or shooting activity when none is).
 function drawChart(s, photos, unit, span) {
-  const view = s?.id === "hour" ? prefs.hourView : prefs.view;
+  const view = prefs.view;
   for (const b of $("view").children) b.classList.toggle("on", b.dataset.v === view);
   for (const b of $("measure").children) {
     b.classList.toggle("on", view !== "donut" ? b.dataset.v === prefs.measure : b.dataset.v === "share");
@@ -285,41 +283,30 @@ function drawChart(s, photos, unit, span) {
   const used = photos.filter((p) => (s ? p[s.id] != null : true));
   const value = (p) => (s ? p[s.id] : p.device);
   const series = seriesFor(s, used.map(value));
-  const over = view === "bars" || view === "lines";
+  const over = view !== "donut";
   const what = s ? (s.id === "iso" ? "ISO" : s.name.toLowerCase()) : "device";
-  const dated = over ? used.filter((p) => p.date) : used;
   const groups = new Map();
-  let buckets = [], name, note, title;
-  const add = (key, v) => { if (!groups.has(key)) groups.set(key, []); groups.get(key).push(v); };
+  let buckets = [], note, title;
+  shownUnit = unit;
 
   if (over) {
-    dated.forEach((p) => add(unit === "hour" ? p.hour : UNITS[unit].index(p.date), value(p)));
-    name = UNITS[unit].label;
+    used.filter((p) => p.date).forEach((p) => {
+      const key = unit === "hour" ? p.hour : UNITS[unit].index(p.date);
+      if (key == null) return;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(value(p));
+    });
     buckets = [...groups.keys()].sort((a, b) => a - b);
-    if (!skipsEmpty(unit) && buckets.length) {
+    if (unit === "hour" && buckets.length) buckets = Array.from({ length: 24 }, (_, i) => i);
+    else if (!skipsEmpty(unit) && buckets.length) {
       let first = span.from ? UNITS[unit].index(span.from) : buckets[0];
       const last = span.to < "9999" ? UNITS[unit].index(span.to) : buckets[buckets.length - 1];
       if (!span.from && unit === "month") first = Math.min(first, last - 5);
       buckets = Array.from({ length: last - first + 1 }, (_, i) => first + i);
     }
     title = s ? `${s.name} over time` : "Shooting activity";
-    note = `Photos per ${unit}.${series.length > 1 ? ` Split by ${what}.` : ""}${skipsEmpty(unit) ? ` ${unit === "day" ? "Days" : "Hours"} without photos are left out.` : ""}`;
-  } else if (view === "totals") {
-    // Time of day, and activity, run over the whole clock; other settings list each value used.
-    if (!s || s.id === "hour") {
-      dated.forEach((p) => { if (p.hour != null) add(p.hour, value(p)); });
-      buckets = Array.from({ length: 24 }, (_, i) => i);
-      name = (h) => `${String(h).padStart(2, "0")}:00`;
-      title = s ? "Time of day" : "When you shoot";
-      note = "Photos for each hour of the day across this period.";
-    } else {
-      const distinct = [...new Set(used.map(value))].sort((a, b) => (s.id === "orient" ? a.localeCompare(b) : a - b));
-      dated.forEach((p) => add(distinct.indexOf(p[s.id]), p[s.id]));
-      buckets = distinct.map((_, i) => i);
-      name = (i) => s.fmt(distinct[i]);
-      title = `${s.name} totals`;
-      note = `Photos for each ${what} across this period.`;
-    }
+    const how = matchMedia("(pointer: coarse)").matches ? "Tap a bar, then Open, to zoom in." : "Click a bar to zoom in.";
+    note = `Photos per ${unit}.${series.length > 1 ? ` Split by ${what}.` : ""}${skipsEmpty(unit) ? " Days without photos are left out." : ""}${unit === "hour" ? "" : ` ${how}`}`;
   } else {
     title = s ? `${s.name} share` : "Device share";
     note = `How this period divides by ${what}.`;
@@ -329,7 +316,7 @@ function drawChart(s, photos, unit, span) {
   $("chartNote").textContent = groups.size || (!over && used.length) ? note : "";
   $("chart").innerHTML = view === "donut"
     ? (used.length ? donut(used.map(value), series) : '<p class="muted">No photos in this period.</p>')
-    : (groups.size ? plot(groups, series, buckets, name, { type: view === "lines" ? "lines" : "bars", share: prefs.measure === "share", over })
+    : (groups.size ? plot(groups, series, buckets, UNITS[unit].label, { type: view === "lines" ? "lines" : "bars", share: prefs.measure === "share", open: unit !== "hour" })
       : '<p class="muted">No dated photos in this period.</p>');
 }
 
@@ -340,23 +327,74 @@ function choose(change) {
 }
 $("view").onclick = (e) => {
   const v = e.target.dataset.v;
-  if (v) choose(selected === "hour" ? { hourView: v } : { view: v });
+  if (v) choose({ view: v });
 };
 $("measure").onclick = (e) => { if (e.target.dataset.v) choose({ measure: e.target.dataset.v }); };
 
-// Point at a bar, or tap it, to see what is in it.
+// ---------- zooming in: year, month, day, hours ----------
+let shownUnit = "month", trail = [];
+function setPeriod({ scope: next, from, to }) {
+  scope = next;
+  for (const [id, value] of [["from", from], ["to", to]]) {
+    $(id).value = value;
+    $(id).textContent = value ? nice(value) : id === "from" ? "From" : "To";
+  }
+  document.querySelectorAll(".scope button").forEach((x) => x.classList.toggle("on", x.dataset.v === scope));
+  $("custom").hidden = scope !== "custom";
+  render();
+  window.onData?.();
+}
+function zoom(key) {
+  let from, to;
+  if (shownUnit === "year") [from, to] = [`${key}-01-01`, `${key}-12-31`];
+  else if (shownUnit === "month") [from, to] = [0, 1].map((end) => iso(new Date(Math.floor(key / 12), (key % 12) + end, end ? 0 : 1)));
+  else from = to = new Date(key * 864e5).toISOString().slice(0, 10);
+  const today = iso(new Date()), now = period();
+  if (to > today) to = today;
+  // Remember where we were, named as the period button or the bar that led there.
+  const label = scope === "custom" ? trail[trail.length - 1]?.next || "Custom" : scope === "all" ? "All" : scope.toUpperCase();
+  trail.push({ scope, from: scope === "custom" ? now.from : "", to: scope === "custom" ? now.to : "", label, next: shownUnit === "month" ? new Date(Math.floor(key / 12), key % 12).toLocaleDateString("en-GB", { month: "short", year: "numeric" }) : UNITS[shownUnit].label(key) });
+  setPeriod({ scope: "custom", from, to });
+}
+function drawTrail() {
+  $("trail").hidden = !trail.length;
+  $("trail").innerHTML = trail.map((t, i) => `<button type="button" data-back="${i}">${t.label}</button> › `).join("") +
+    (trail.length ? `<b>${trail[trail.length - 1].next}</b>` : "");
+}
+$("trail").onclick = (e) => {
+  const i = e.target.dataset.back;
+  if (i === undefined) return;
+  const [to] = trail.splice(+i);
+  setPeriod(to);
+};
+// Choosing a period or date by hand starts a fresh trail.
+addEventListener("click", (e) => { if (e.target.closest(".scope, #calendar, #demo, #nextDemo, #exitDemo")) trail = []; }, true);
+
+// Point at a bar to see what is in it. A mouse click zooms in; a finger gets an Open button.
 const tip = document.body.appendChild(Object.assign(document.createElement("div"), { id: "tip", hidden: true }));
-function showTip(e) {
-  const text = e.target.dataset?.tip;
+let pointer = "mouse";
+addEventListener("pointerdown", (e) => (pointer = e.pointerType), true);
+function showTip(e, offer) {
+  const { tip: text, open } = e.target.dataset || {};
   tip.hidden = !text;
   if (!text) return;
   tip.textContent = text;
+  if (offer && open !== undefined) {
+    const button = Object.assign(document.createElement("button"), { type: "button", textContent: "Open ›" });
+    button.onclick = () => { tip.hidden = true; zoom(+open); };
+    tip.append(button);
+  }
   tip.style.left = `${Math.max(8, Math.min(e.clientX - tip.offsetWidth / 2, innerWidth - tip.offsetWidth - 8))}px`;
   tip.style.top = `${e.clientY - tip.offsetHeight - 14 < 8 ? e.clientY + 20 : e.clientY - tip.offsetHeight - 14}px`;
 }
 $("chart").addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") showTip(e); });
 $("chart").addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") tip.hidden = true; });
-document.addEventListener("click", showTip); // a tap anywhere else closes it
+document.addEventListener("click", (e) => {
+  if (tip.contains(e.target)) return;
+  const { open } = e.target.dataset || {};
+  if (open !== undefined && pointer === "mouse") { tip.hidden = true; zoom(+open); }
+  else showTip(e, pointer !== "mouse"); // a tap anywhere else closes it
+});
 addEventListener("scroll", () => (tip.hidden = true), { passive: true });
 
 // ---------- most used, in the same groups and colours as the graph ----------
@@ -445,6 +483,7 @@ function render() {
     if (end - start + 1 > room) unit = "year";
   }
   tip.hidden = true;
+  drawTrail();
   drawChart(s, photos, unit, span);
 
   const chosen = all.filter((p) => !off.has(p.device)), none = !chosen.length;
