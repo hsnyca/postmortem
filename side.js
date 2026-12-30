@@ -155,6 +155,7 @@ async function getSpots(place) {
 $("spotKinds").onclick = async (e) => {
   const kind = e.target.dataset.kind, place = data.place;
   if (!kind) return;
+  if (e.target.classList.contains("on")) { setSpots(); return; } // tapping it again closes the list
   if (!place) { setSpots(["<li>Set a city or location under Today first.</li>"]); return; }
   setSpots(["<li>Searching…</li>"]);
   markKind(kind);

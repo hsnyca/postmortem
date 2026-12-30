@@ -19,7 +19,7 @@ const SETTINGS = [
   { id: "aperture", name: "Aperture", fmt: (v) => `f/${v}` },
   { id: "shutter", name: "Shutter", fmt: shutterText, log: true },
   { id: "iso", name: "ISO", fmt: (v) => `${v}`, log: true },
-  { id: "hour", name: "Time of day", fmt: (v) => `${String(v).padStart(2, "0")}:00` },
+  { id: "hour", name: "Time of day", fmt: (v) => `${String(v).padStart(2, "0")}:00–${String(v).padStart(2, "0")}:59` },
   { id: "orient", name: "Orientation", fmt: (v) => v, only: "notdrone" },
   { id: "altitude", name: "Altitude", fmt: (v) => `${v} m`, only: "drone" },
 ];
@@ -193,7 +193,9 @@ function chart(groups, series, { unit, from, to }) {
       lines.push(series.length > 1 ? `${part.label}: ${amount}` : "");
       svg += `<rect x="${x(i) - w / 2}" y="${top}" width="${w}" height="${height}" fill="${shade(n)}"/>`;
     });
-    if (values.length) svg += `<rect class="hit" x="${x(i) - slot / 2}" y="0" width="${slot}" height="${H}" data-tip="${esc(lines.filter(Boolean).join("\n"))}"/>`;
+    // The hover and tap area hugs the bar and stays inside the graph. Short bars get a little more height.
+    const hitW = Math.min(slot, Math.min(slot * 0.6, 40) + 8), hitTop = Math.max(0, Math.min(H - B - h(values.length) - 4, H - B - 28));
+    if (values.length) svg += `<rect class="hit" x="${x(i) - hitW / 2}" y="${hitTop}" width="${hitW}" height="${H - B - hitTop}" rx="4" data-tip="${esc(lines.filter(Boolean).join("\n"))}"/>`;
   });
   svg += "</svg>";
   const key = series.length > 1 ? `<div class="key">${series.map((p, i) => `<span><i style="background:${shade(i)}"></i>${p.label}</span>`).join("")}</div>` : "";
@@ -355,33 +357,42 @@ function render() {
      <button data-device="${esc(d)}">${typeOf({ device: d })}</button></div>`).join("");
 }
 
+// Made-up shooters with different habits. Loading sample data picks one, never the same twice running.
+const SAMPLES = [
+  { name: "early riser", hours: [5, 6, 6, 6, 7, 7, 8, 11], focal: [23, 23, 35, 50], aperture: [4, 5.6, 8, 8], shutter: [1 / 60, 1 / 125, 1 / 250], iso: [100, 200, 400, 800], drone: 0.2 },
+  { name: "lunch-break walker", hours: [10, 11, 12, 12, 12, 13, 13, 14], focal: [35, 35, 35, 50], aperture: [2.8, 4, 5.6], shutter: [1 / 500, 1 / 1000, 1 / 2000], iso: [100, 100, 200], drone: 0.1 },
+  { name: "golden hour chaser", hours: [7, 15, 16, 17, 18, 18, 18, 19], focal: [35, 50, 85, 85], aperture: [1.8, 2, 2.8, 4], shutter: [1 / 250, 1 / 500, 1 / 1000], iso: [100, 200, 400], drone: 0.35 },
+  { name: "night owl", hours: [19, 20, 21, 21, 22, 22, 22, 0], focal: [23, 35, 35], aperture: [1.4, 1.8, 2], shutter: [1 / 15, 1 / 30, 1 / 60], iso: [800, 1600, 3200, 6400], drone: 0.05 },
+  { name: "drone weekender", hours: [8, 9, 10, 14, 15, 15, 16, 17], focal: [24, 35], aperture: [2.8, 4], shutter: [1 / 500, 1 / 1000], iso: [100, 100, 200], drone: 0.7 },
+];
+let lastSample = -1;
 function sample() {
-  const out = {}, now = new Date();
+  let n = Math.floor(Math.random() * (SAMPLES.length - (lastSample < 0 ? 0 : 1)));
+  if (lastSample >= 0 && n >= lastSample) n++;
+  lastSample = n;
+  const who = SAMPLES[n], out = {}, now = new Date();
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
-  let day, start;
-  for (let i = 0; i < 900; i++) {
-    const drone = Math.random() < 0.3;
-    // Four years of history, with a few recent days so short periods have something to show.
-    // Ten photos share each outing's day and hour.
-    if (i % 10 === 0) {
-      const ago = i < 30 ? Math.floor(Math.random() * 7) : Math.floor(Math.random() * 1460);
-      day = new Date(now.getFullYear(), now.getMonth(), now.getDate() - ago);
-      start = pick([7, 8, 12, 16, 17, 17, 18]);
+  let id = 0;
+  // Four years of outings, a few of them recent so short periods have something to show.
+  for (let outing = 0; outing < 90; outing++) {
+    const ago = Math.floor(Math.random() * (outing < 3 ? 7 : 1460));
+    const date = iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() - ago));
+    let minute = pick(who.hours) * 60 + Math.floor(Math.random() * 60);
+    for (let shots = 5 + Math.floor(Math.random() * 12); shots > 0; shots--) {
+      const drone = Math.random() < who.drone;
+      out[id++] = {
+        device: drone ? "DJI (sample drone)" : "Sample camera",
+        date, minute, hour: Math.floor(minute / 60),
+        orient: drone ? "Landscape" : pick(["Landscape", "Landscape", "Portrait"]),
+        focal: drone ? 6.7 : pick(who.focal),
+        aperture: drone ? 1.7 : pick(who.aperture),
+        shutter: pick(who.shutter),
+        iso: pick(who.iso),
+        altitude: drone ? pick([20, 40, 60, 80, 110]) : null,
+      };
+      minute = Math.min(1439, minute + 1 + Math.floor(Math.random() * 7));
     }
-    const d = day;
-    out[i] = {
-      device: drone ? "DJI (sample drone)" : "Sample camera",
-      date: iso(d),
-      hour: start,
-      orient: drone ? "Landscape" : pick(["Landscape", "Landscape", "Portrait"]),
-      focal: drone ? 6.7 : pick([23, 35, 35, 35, 50, 85]),
-      aperture: drone ? 1.7 : pick([1.8, 2.8, 4, 5.6, 8]),
-      shutter: pick([1 / 60, 1 / 250, 1 / 500, 1 / 1000]),
-      iso: pick([100, 100, 200, 400, 800, 1600]),
-      altitude: drone ? pick([20, 40, 60, 80, 110]) : null,
-    };
   }
-  Object.values(out).forEach((p, i) => (p.minute = p.hour * 60 + (i % 10) * 4));
   return out;
 }
 
@@ -535,7 +546,7 @@ $("drop").ondrop = (e) => { e.preventDefault(); $("drop").classList.remove("over
 addEventListener("dragover", (e) => e.preventDefault());
 addEventListener("drop", (e) => e.preventDefault());
 
-$("demo").onclick = () => { demo = sample(); render(); };
+$("demo").onclick = () => { demo = sample(); $("demoName").textContent = SAMPLES[lastSample].name; render(); };
 $("exitDemo").onclick = () => { demo = null; render(); };
 $("backup").onclick = () => {
   const a = document.createElement("a");
