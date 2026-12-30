@@ -154,7 +154,7 @@ const skipsEmpty = (unit) => unit === "day" || unit === "hour";
 
 function chart(groups, series, { unit, from, to }) {
   if (!groups.size) return '<p class="muted">No dated photos in this period.</p>';
-  const W = $("chart").clientWidth || 700, H = 236, L = 58, R = 12, T = 10, B = 42;
+  const W = $("chart").clientWidth || 700, H = 220, L = 58, R = 12, T = 10, B = 26;
   const { index, label } = UNITS[unit];
   const filled = [...groups.keys()].sort((a, b) => a - b);
   let buckets = filled;
@@ -168,21 +168,22 @@ function chart(groups, series, { unit, from, to }) {
   const slot = (W - L - R) / Math.max(buckets.length, 6);
   const start = L + (W - L - R - slot * buckets.length) / 2; // a few bars sit in the middle
   const x = (i) => start + (i + 0.5) * slot;
-  const h = (n) => (n / max) * (H - T - B);
+  // Gridlines sit on round numbers: steps of 1, 2 or 5 (then tens, hundreds), at most four of them.
+  let gap = 1;
+  for (let i = 0; max / gap > 4; i++) gap *= i % 3 === 1 ? 2.5 : 2;
+  const ceiling = Math.ceil(max / gap) * gap;
+  const h = (n) => (n / ceiling) * (H - T - B);
   const shade = (i) => `color-mix(in srgb, var(--accent) ${series.length > 1 ? Math.round(30 + (70 * i) / (series.length - 1)) : 100}%, var(--card))`;
 
   let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Photos over time">`;
-  for (const n of [...new Set([0, Math.round(max / 2), max])]) {
+  for (let n = 0; n <= ceiling; n += gap) {
     const py = H - B - h(n);
     svg += `<line x1="${L}" x2="${W - R}" y1="${py}" y2="${py}" stroke="var(--line)"/><text x="${L - 8}" y="${py + 4}" text-anchor="end">${n}</text>`;
   }
-  // Two rows under the axis: when, and how many photos.
   const step = Math.ceil(buckets.length / (W < 500 ? 4 : 8)) || 1;
-  svg += `<text x="${L - 8}" y="${H - 6}" text-anchor="end">photos</text>`;
   buckets.forEach((key, i) => {
     const values = groups.get(key) || [], dated = (buckets.length - 1 - i) % step === 0;
-    if (dated) svg += `<text x="${x(i)}" y="${H - 22}" text-anchor="middle">${label(key)}</text>`;
-    if (values.length && (slot >= 24 || dated)) svg += `<text class="count" x="${x(i)}" y="${H - 6}" text-anchor="middle">${values.length}</text>`;
+    if (dated) svg += `<text x="${x(i)}" y="${H - 6}" text-anchor="middle">${label(key)}</text>`;
     let top = H - B;
     const lines = [`${label(key)}, ${values.length} photo${values.length === 1 ? "" : "s"}`];
     series.forEach((part, n) => {
