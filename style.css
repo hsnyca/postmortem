@@ -279,4 +279,3 @@ p.light { margin: 8px 0; line-height: 1.35; }
 #chart .key { min-height: 1.55em; }
 #chart text.total { font: 500 1.6rem Georgia, "Times New Roman", serif; fill: var(--ink); }
 #chart circle[data-tip], #chart path[data-tip] { cursor: pointer; }
-#chart .key svg { display: inline-block; width: 22px; height: 8px; margin-right: 5px; vertical-align: middle; }

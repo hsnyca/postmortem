@@ -144,11 +144,17 @@ const inPeriod = (date, p) => (date ? date >= p.from && date <= p.to : scope ===
 
 // ---------- graphs ----------
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-// Shades of the chosen theme's accent, so custom themes work too. "Other" is a quiet neutral.
-const COLOURS = ["var(--accent)", "color-mix(in srgb, var(--accent) 50%, var(--ink))",
-  "color-mix(in srgb, var(--accent) 62%, var(--card))", "color-mix(in srgb, var(--accent) 34%, var(--card))"];
-const OTHER = "color-mix(in srgb, var(--muted) 34%, var(--card))";
-const DASHES = ["", "7 3", "2 3", "9 3 2 3", "4 4"]; // tells lines of one hue apart
+// Graph colours are worked out from the current accent, so custom themes get their own set:
+// the accent itself, its two neighbours on the colour wheel, and a paler one further round.
+// The limits keep very grey, dark or pale accents readable.
+const shift = (turn, lift = 0, strength = 1) =>
+  `oklch(from var(--accent) calc(clamp(0.52, l, 0.82) + ${lift}) calc(max(c, 0.085) * ${strength}) calc(h + ${turn}))`;
+// Older browsers cannot do that, and get shades of the accent instead.
+const COLOURS = CSS.supports("color", "oklch(from red l c h)")
+  ? ["oklch(from var(--accent) clamp(0.52, l, 0.82) c h)", shift(45), shift(-45), shift(85, 0.12, 0.8)]
+  : ["var(--accent)", "color-mix(in srgb, var(--accent) 50%, var(--ink))",
+     "color-mix(in srgb, var(--accent) 62%, var(--card))", "color-mix(in srgb, var(--accent) 34%, var(--card))"];
+const OTHER = "color-mix(in srgb, var(--muted) 50%, var(--card))";
 
 // The graph and the "Most used" list share one grouping: up to five values as they are,
 // otherwise the four most used plus "Other". Activity is grouped by device.
@@ -252,21 +258,19 @@ function plot(groups, series, buckets, name, { type, share, over }) {
     hits.push(`<rect class="hit" x="${x(i) - hitW / 2}" y="${top}" width="${hitW}" height="${H - B - top}" rx="4" data-tip="${lines.join("\n")}"/>`);
   });
   if (type === "lines") {
-    series.forEach((part, n) => {
+    [...series.entries()].reverse().forEach(([n, part]) => {
       let path = "", dots = "", open = false;
       buckets.forEach((key, i) => {
         if (share && !base(i)) { open = false; return; } // nothing to take a share of
         const py = y(size(amounts[n][i], i));
         path += `${open ? "L" : "M"}${x(i)} ${py}`;
         open = true;
-        dots += `<circle cx="${x(i)}" cy="${py}" r="2.5" fill="${part.colour}"/>`;
+        dots += `<circle cx="${x(i)}" cy="${py}" r="3" fill="${part.colour}"/>`;
       });
-      svg += `<path d="${path}" fill="none" stroke="${part.colour}" stroke-width="2" stroke-linejoin="round" stroke-dasharray="${DASHES[n]}"/>${dots}`;
+      svg += `<path d="${path}" fill="none" stroke="${part.colour}" stroke-width="2.2" stroke-linejoin="round"/>${dots}`;
     });
   }
-  const key = type === "lines"
-    ? `<div class="key">${series.map((p, n) => `<span><svg width="22" height="8" aria-hidden="true"><line x1="0" x2="22" y1="4" y2="4" style="stroke:${p.colour}" stroke-width="2.5" stroke-dasharray="${DASHES[n]}"/></svg>${p.label}</span>`).join("")}</div>`
-    : keyRow(series.map((p) => [p.colour, p.label]));
+  const key = keyRow(series.map((p) => [p.colour, p.label]));
   return key + svg + hits.join("") + "</svg>";
 }
 
