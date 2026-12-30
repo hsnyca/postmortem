@@ -225,3 +225,10 @@ p.light { margin: 8px 0; line-height: 1.35; }
 #gift { font-family: Georgia, "Times New Roman", serif; font-size: 1.15rem; color: var(--accent); }
 .confetti { position: fixed; top: -12px; width: 8px; height: 12px; border-radius: 2px; pointer-events: none; animation: fall linear both; }
 @keyframes fall { to { transform: translate(var(--drift), 105vh) rotate(720deg); } }
+
+/* ---------- chosen spot type, graph details ---------- */
+.spot-kinds button.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+#spots.paged { height: 240px; }
+#chart .hit { fill: transparent; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+#chart .hit:hover { fill: color-mix(in srgb, var(--ink) 7%, transparent); }
+#tip { position: fixed; z-index: 30; white-space: pre; pointer-events: none; background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; font-size: .8rem; line-height: 1.5; box-shadow: 0 4px 14px rgb(0 0 0 / .25); }

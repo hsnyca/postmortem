@@ -184,18 +184,36 @@ function chart(groups, series, { unit, from, to }) {
     if (dated) svg += `<text x="${x(i)}" y="${H - 22}" text-anchor="middle">${label(key)}</text>`;
     if (values.length && (slot >= 24 || dated)) svg += `<text class="count" x="${x(i)}" y="${H - 6}" text-anchor="middle">${values.length}</text>`;
     let top = H - B;
+    const lines = [`${label(key)}, ${values.length} photo${values.length === 1 ? "" : "s"}`];
     series.forEach((part, n) => {
       const amount = values.filter(part.has).length;
       if (!amount) return;
       const height = h(amount), w = Math.max(1, Math.min(slot * 0.6, 40));
       top -= height;
-      svg += `<rect x="${x(i) - w / 2}" y="${top}" width="${w}" height="${height}" fill="${shade(n)}"><title>${label(key)}: ${part.label}, ${amount} of ${values.length}</title></rect>`;
+      lines.push(series.length > 1 ? `${part.label}: ${amount}` : "");
+      svg += `<rect x="${x(i) - w / 2}" y="${top}" width="${w}" height="${height}" fill="${shade(n)}"/>`;
     });
+    if (values.length) svg += `<rect class="hit" x="${x(i) - slot / 2}" y="0" width="${slot}" height="${H}" data-tip="${esc(lines.filter(Boolean).join("\n"))}"/>`;
   });
   svg += "</svg>";
   const key = series.length > 1 ? `<div class="key">${series.map((p, i) => `<span><i style="background:${shade(i)}"></i>${p.label}</span>`).join("")}</div>` : "";
   return key + svg;
 }
+
+// Point at a bar, or tap it, to see what is in it.
+const tip = document.body.appendChild(Object.assign(document.createElement("div"), { id: "tip", hidden: true }));
+function showTip(e) {
+  const text = e.target.dataset?.tip;
+  tip.hidden = !text;
+  if (!text) return;
+  tip.textContent = text;
+  tip.style.left = `${Math.max(8, Math.min(e.clientX - tip.offsetWidth / 2, innerWidth - tip.offsetWidth - 8))}px`;
+  tip.style.top = `${e.clientY - tip.offsetHeight - 14 < 8 ? e.clientY + 20 : e.clientY - tip.offsetHeight - 14}px`;
+}
+$("chart").addEventListener("pointermove", (e) => { if (e.pointerType === "mouse") showTip(e); });
+$("chart").addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") tip.hidden = true; });
+document.addEventListener("click", showTip); // a tap anywhere else closes it
+addEventListener("scroll", () => (tip.hidden = true), { passive: true });
 
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -324,6 +342,7 @@ function render() {
   const skipped = skipsEmpty(unit) ? ` ${unit === "day" ? "Days" : "Hours"} without photos are left out.` : "";
   $("chartTitle").textContent = s ? `${s.name} over time` : "Shooting activity";
   $("chartNote").textContent = `Photos per ${unit}.${split}${skipped}`;
+  tip.hidden = true;
   $("chart").innerHTML = chart(byMonth, seriesFor(s, [...byMonth.values()].flat()), { unit, from: span.from, to: span.to });
 
   $("outings").textContent = outingLine(photos);

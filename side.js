@@ -1,40 +1,36 @@
 // Side panels: clock, weather, nearby spots, range and notes.
 let forecast = null;
 
-// Pick a type of place, then sets of five are drawn from it at random.
-const PER_SET = 5, SPOT_CACHE = KEY + ".spots";
-let spotAll = [], spotPool = [], spotSets = [], spotIndex = 0, spotKind = null, spotRequest = 0;
+// Pick a type of place to page through all of them, nearest first.
+const PER_PAGE = 8, SPOT_CACHE = KEY + ".spots";
+let spotAll = [], spotPage = 0, spotRequest = 0;
+function markKind(kind) {
+  for (const b of $("spotKinds").children) {
+    b.classList.toggle("on", b.dataset.kind === kind);
+    b.setAttribute("aria-pressed", b.dataset.kind === kind);
+  }
+}
 function showSpots() {
-  $("spots").innerHTML = `<li class="kind muted small">${spotKind}s</li>` + spotSets[spotIndex].map((s) =>
+  const pages = Math.ceil(spotAll.length / PER_PAGE);
+  $("spots").innerHTML = spotAll.slice(spotPage * PER_PAGE, (spotPage + 1) * PER_PAGE).map((s) =>
     `<li><a href="https://www.openstreetmap.org/?mlat=${s.lat}&mlon=${s.lon}#map=17/${s.lat}/${s.lon}" target="_blank" rel="noopener" title="${esc(s.name)}">${esc(s.name)}</a></li>`).join("");
   $("spots").classList.add("paged");
   $("pager").hidden = false;
-  $("pageText").textContent = `Set ${spotIndex + 1} of ${spotSets.length}`;
-  $("prevSpots").disabled = spotIndex === 0;
-  $("nextSpots").disabled = spotIndex >= spotSets.length - 1;
-  $("findSpots").textContent = spotPool.length ? "New spots" : `All ${spotSets.flat().length} seen`;
-  $("findSpots").disabled = !spotPool.length;
+  $("pageText").textContent = `Page ${spotPage + 1} of ${pages}`;
+  $("prevSpots").disabled = spotPage === 0;
+  $("nextSpots").disabled = spotPage >= pages - 1;
 }
-function newSet() {
-  const set = [];
-  while (set.length < PER_SET && spotPool.length) set.push(spotPool.splice(Math.floor(Math.random() * spotPool.length), 1)[0]);
-  spotSets.push(set);
-  spotIndex = spotSets.length - 1;
-  showSpots();
-}
-// Back to the three types, with an optional message.
+// Clear the list, with an optional message.
 function setSpots(lines = []) {
   spotRequest++;
-  spotPool = []; spotSets = []; spotKind = null;
+  spotAll = []; spotPage = 0;
+  markKind(null);
   $("spots").innerHTML = lines.join("");
   $("spots").classList.remove("paged");
-  $("pager").hidden = $("spotActions").hidden = true;
-  $("spotKinds").hidden = false;
+  $("pager").hidden = true;
 }
-$("prevSpots").onclick = () => { spotIndex--; showSpots(); };
-$("nextSpots").onclick = () => { spotIndex++; showSpots(); };
-$("findSpots").onclick = () => { if (spotPool.length) newSet(); };
-$("resetSpots").onclick = () => setSpots();
+$("prevSpots").onclick = () => { spotPage--; showSpots(); };
+$("nextSpots").onclick = () => { spotPage++; showSpots(); };
 
 async function getJSON(url) {
   const res = await fetch(url, { signal: AbortSignal.timeout(20000) });
@@ -161,17 +157,16 @@ $("spotKinds").onclick = async (e) => {
   if (!kind) return;
   if (!place) { setSpots(["<li>Set a city or location under Today first.</li>"]); return; }
   setSpots(["<li>Searching…</li>"]);
+  markKind(kind);
   const mine = spotRequest; // a newer choice or place cancels this one
   try {
     const spots = await getSpots(place);
     if (mine !== spotRequest) return;
-    spotAll = spots.filter((s) => s.kind === kind);
-    if (!spotAll.length) { setSpots([`<li>No named ${kind.toLowerCase()}s within 5 km.</li>`]); return; }
-    spotKind = kind;
-    spotPool = [...spotAll];
-    $("spotKinds").hidden = true;
-    $("spotActions").hidden = false;
-    newSet();
+    const far = (s) => Math.hypot(s.lat - place.lat, (s.lon - place.lon) * Math.cos((place.lat * Math.PI) / 180));
+    const found = spots.filter((s) => s.kind === kind).sort((a, b) => far(a) - far(b));
+    if (!found.length) { setSpots([`<li>No named ${kind.toLowerCase()}s within 5 km.</li>`]); markKind(kind); return; }
+    spotAll = found;
+    showSpots();
   } catch { if (mine === spotRequest) setSpots(["<li>The map service did not answer. Try again in a minute.</li>"]); }
 };
 
@@ -180,11 +175,10 @@ function renderRange() {
   const span = period();
   const photos = Object.values(demo || data.photos).filter((p) => inPeriod(p.date, span));
   const distinct = (k) => new Set(photos.map((p) => p[k]).filter((v) => v != null)).size;
-  const quests = data.done.filter((q) => inPeriod(q.date.split("/").reverse().join("-"), span)).length;
   const names = { "1d": "today", "1w": "in the last 7 days", "1m": "in the last 30 days", "1y": "in the last 12 months", all: "over all time", custom: "in your chosen dates" };
   $("rangeNote").textContent = `Variety you explored ${names[scope]}.`;
   $("range").innerHTML = row("Focal lengths", distinct("focal")) + row("Hours of the day", distinct("hour")) +
-    row("Days out with a camera", distinct("date")) + row("Quests completed", quests);
+    row("Days out with a camera", distinct("date"));
 }
 
 // ---------- note pages ----------
