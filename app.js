@@ -100,21 +100,6 @@ async function addFiles(list) {
 let source = "all", selected = null;
 const off = new Set(); // devices unticked for this visit
 
-// A tick list of devices, offered when the current tab holds more than one.
-function devicePicker(all) {
-  const names = [...new Set(all.map((p) => p.device))].sort();
-  const shown = names.filter((d) => source === "all" || typeOf({ device: d }) === source);
-  $("pick").hidden = shown.length < 2;
-  if (shown.length < 2) $("pickList").hidden = true;
-  const on = shown.filter((d) => !off.has(d));
-  $("pickBtn").textContent = `${on.length === shown.length ? "All devices" : on.length ? `${on.length} of ${shown.length} devices` : "No devices"} ▾`;
-  const rows = (type, title) => {
-    const list = shown.filter((d) => typeOf({ device: d }) === type);
-    return list.length ? `<p class="muted small">${title}</p>` + list.map((d) =>
-      `<div class="pick-row"><label><input type="checkbox" data-device="${esc(d)}" ${off.has(d) ? "" : "checked"}> ${esc(d)}</label></div>`).join("") : "";
-  };
-  $("pickList").innerHTML = rows("camera", "Cameras") + rows("drone", "Drones") + '<div class="pick-all"><button type="button" data-all>Show all</button><button type="button" data-none>Clear all</button></div>';
-}
 
 const median = (a) => {
   const s = [...a].sort((x, y) => x - y), h = s.length >> 1;
@@ -332,7 +317,7 @@ function render() {
   $("demoBanner").hidden = !demo;
   if (!all.length) return;
 
-  devicePicker(all);
+  if (new Set(all.map((p) => p.device)).size < 2) off.clear(); // nothing to choose between
   const span = period();
   const photos = all.filter((p) => !off.has(p.device) && (source === "all" || typeOf(p) === source) && inPeriod(p.date, span));
   $("count").textContent = `${photos.length} photo${photos.length === 1 ? "" : "s"}`;
@@ -370,16 +355,23 @@ function render() {
   tip.hidden = true;
   $("chart").innerHTML = chart(byMonth, seriesFor(s, [...byMonth.values()].flat()), { unit, from: span.from, to: span.to });
 
-  const none = !$("pick").hidden && $("pickBtn").textContent.startsWith("No devices");
-  if (none) $("chart").innerHTML = '<p class="muted">No devices selected. Tick one in the list under the photo count.</p>';
+  const chosen = all.filter((p) => !off.has(p.device)), none = !chosen.length;
+  if (off.size) $("count").textContent += ` from ${new Set(chosen.map((p) => p.device)).size} of ${new Set(all.map((p) => p.device)).size} devices`;
+  if (none) $("chart").innerHTML = '<p class="muted">No devices selected. Tick one in the Devices panel below.</p>';
   $("outings").textContent = none ? "" : outingLine(photos);
 
   if (s) showBreakdown(s, photos.map((p) => p[s.id]).filter((v) => v != null));
   else $("top").innerHTML = "";
 
-  $("devices").innerHTML = counts(all.map((p) => p.device)).map(([d, n]) =>
-    `<div class="row"><span>${esc(d)} <span class="muted">(${n})</span></span>
-     <button data-device="${esc(d)}">${typeOf({ device: d })}</button></div>`).join("");
+  const listed = counts(all.map((p) => p.device)), several = listed.length > 1;
+  $("devices").innerHTML = ["camera", "drone"].map((type) => {
+    const group = listed.filter(([d]) => typeOf({ device: d }) === type);
+    return group.length ? `<p class="muted small">${type === "camera" ? "Cameras" : "Drones"}</p>` + group.map(([d, n]) =>
+      `<div class="row device"><label>${several ? `<input type="checkbox" data-pick="${esc(d)}" ${off.has(d) ? "" : "checked"}>` : ""}
+       <span>${esc(d)} <span class="muted">(${n})</span></span></label>
+       <button data-device="${esc(d)}">${type}</button></div>`).join("") : "";
+  }).join("");
+  $("pickAll").hidden = !several;
 }
 
 // Made-up shooters with different habits. Loading sample data picks one, never the same twice running.
@@ -570,25 +562,17 @@ $("tiles").onclick = (e) => {
   selected = selected === b.dataset.id ? null : b.dataset.id;
   render();
 };
-$("pickBtn").onclick = () => {
-  $("pickList").hidden = !$("pickList").hidden;
-  $("pickBtn").setAttribute("aria-expanded", !$("pickList").hidden);
-};
-$("pickList").onchange = (e) => {
-  const d = e.target.dataset.device;
+$("devices").onchange = (e) => {
+  const d = e.target.dataset.pick;
   if (e.target.checked) off.delete(d); else off.add(d);
   render();
 };
-$("pickList").onclick = (e) => {
+$("pickAll").onclick = (e) => {
   const all = "all" in e.target.dataset;
   if (!all && !("none" in e.target.dataset)) return;
-  $("pickList").querySelectorAll("input").forEach((b) => (all ? off.delete(b.dataset.device) : off.add(b.dataset.device)));
+  if (all) off.clear(); else Object.values(demo || data.photos).forEach((p) => off.add(p.device));
   render();
 };
-const closePick = () => { $("pickList").hidden = true; $("pickBtn").setAttribute("aria-expanded", false); };
-document.addEventListener("click", (e) => { if (!e.composedPath().includes($("pick"))) closePick(); });
-addEventListener("keydown", (e) => { if (e.key === "Escape") closePick(); });
-
 $("devices").onclick = (e) => {
   const d = e.target.dataset.device;
   if (d === undefined) return;

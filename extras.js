@@ -67,7 +67,8 @@ addEventListener("keydown", (e) => { if (e.key === "Escape") drawer(false); });
 $("newTheme").addEventListener("click", () => drawer(false));
 $("editTheme").addEventListener("click", () => drawer(false));
 $("version").addEventListener("click", () => drawer(false));
-$("showLegend").onclick = () => { drawer(false); $("legend").showModal(); $("legend").querySelector(".log-list").scrollTop = 0; };
+$("showLegend").onclick = () => { drawer(false); $("legend").showModal(); $("legend").querySelector(".log-list").scrollTop = 0; $("showLegend").setAttribute("aria-pressed", true); };
+$("legend").addEventListener("close", () => $("showLegend").setAttribute("aria-pressed", false));
 $("restore").addEventListener("change", () => {
   drawer(false);
   setTimeout(() => $("status").scrollIntoView({ block: "center" }), 300);
