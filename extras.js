@@ -120,27 +120,14 @@ $("backupNow").onclick = () => $("backup").click();
 $("backupLater").onclick = () => { backupState({ later: Date.now() + 7 * 864e5 }); remindBackup(); };
 remindBackup();
 
-// ---------- soft transitions when something on screen really changes ----------
-const calm = matchMedia("(prefers-reduced-motion: reduce)");
-function watch(id, read, play) {
-  const el = $(id);
-  let last = read(el);
-  new MutationObserver(() => {
-    const now = read(el);
-    if (now === last) return; // redrawn, but nothing new to show
-    last = now;
-    if (!calm.matches) play(el);
-  }).observe(el, { childList: true, subtree: true, characterData: true });
+// ---------- one smooth dissolve ----------
+// The browser blends the old picture of the page into the new one, so whatever stays the same
+// does not flicker. Where it cannot, or less motion is wanted, the change is simply instant.
+if (document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+  const draw = render;
+  render = (...args) => {
+    if (!window.event) return draw(...args); // not caused by the person, so no effect
+    const transition = document.startViewTransition(() => draw(...args));
+    transition.ready.catch(() => {}); // a quicker second tap skips the first blend
+  };
 }
-const words = (el) => el.textContent;
-const fade = (el) => el.animate([{ opacity: 0.25 }, { opacity: 1 }], { duration: 250, easing: "ease-out" });
-["tiles", "outings", "count", "top", "spots", "range", "questText", "weather", "idea", "onThisDay", "chartTitle"]
-  .forEach((id) => watch(id, words, fade));
-// Bars grow up from the baseline; the labels around them just fade.
-watch("chart", (el) => el.textContent + [...el.querySelectorAll("rect")].map((r) => `${r.getAttribute("height")} ${r.dataset.tip || ""}`).join(), (el) => {
-  fade(el);
-  el.querySelectorAll("svg rect:not(.hit)").forEach((bar) => {
-    bar.style.transformOrigin = "0 194px"; // the graph's baseline
-    bar.animate([{ transform: "scaleY(0)" }, { transform: "scaleY(1)" }], { duration: 350, easing: "cubic-bezier(.2,.7,.3,1)" });
-  });
-});

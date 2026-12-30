@@ -313,11 +313,23 @@ p.light { margin: 8px 0; line-height: 1.35; }
 #changelog::backdrop, #legend::backdrop, #welcome::backdrop { background: rgb(0 0 0 / .6); }
 
 /* ---------- gentle motion, off for anyone who asks for less ---------- */
+::view-transition { pointer-events: none; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .4s; animation-timing-function: ease-in-out; }
 @media (prefers-reduced-motion: no-preference) {
-  dialog[open], #themeMenu:not([hidden]), .calendar:not([hidden]) { animation: rise .2s ease-out; }
-  #tip:not([hidden]), #backupLine:not([hidden]) { animation: appear .18s ease-out; }
-  details[open] > :not(summary) { animation: appear .2s ease-out; }
-  button { transition: background-color .15s, border-color .15s, color .15s; }
+  dialog[open], #themeMenu:not([hidden]), .calendar:not([hidden]), #tip:not([hidden]) { animation: appear .25s ease-out; }
+  button { transition: background-color .25s, border-color .25s, color .25s; }
 }
-@keyframes rise { from { opacity: 0; transform: translateY(8px); } }
 @keyframes appear { from { opacity: 0; } }
+
+/* ---------- keep things in place while values change ---------- */
+#chart { min-height: 250px; }
+#top:not(:empty) { min-height: 160px; }
+#chartNote { min-height: 1.55em; }
+@media (max-width: 759px) { #chartNote { min-height: 4.65em; } #chart { min-height: 272px; } }
+/* phones: long device names stay on one line, and the graph block reserves room for a wrapped key */
+@media (max-width: 759px) {
+  #top .bar > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #chart { min-height: 302px; }
+  #top:not(:empty) { min-height: 206px; }
+}
+@media (max-width: 759px) { .chart-head h2 { flex-basis: 100%; } }
