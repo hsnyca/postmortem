@@ -271,3 +271,11 @@ p.light { margin: 8px 0; line-height: 1.35; }
 #spots.paged { display: flex; flex-direction: column; }
 #spots.paged li, #spots.paged li:last-child { flex: 1 1 0; height: auto; min-height: 0; max-height: 44px; display: flex; align-items: center; padding: 0; }
 #spots.paged li > * { min-width: 0; }
+
+/* ---------- graph type and measure ---------- */
+.chart-tools { justify-content: space-between; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; }
+.chart-tools button { padding: 3px 10px; font-size: .8rem; }
+.chart-tools button:disabled { cursor: default; }
+#chart .key { min-height: 1.55em; }
+#chart text.total { font: 500 1.6rem Georgia, "Times New Roman", serif; fill: var(--ink); }
+#chart circle[data-tip], #chart path[data-tip] { cursor: pointer; }
