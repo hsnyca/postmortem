@@ -52,7 +52,7 @@ for (const [id, key] of [["showIdeas", "ideas"], ["showMemories", "memories"]]) 
     asked.add(key);
     try { localStorage.setItem(KEY + ".show", JSON.stringify(show)); } catch {}
     render();
-    if (show[key]) { drawer(false); $(key === "ideas" ? "idea" : "onThisDay").scrollIntoView({ block: "nearest" }); }
+    if (show[key]) { drawer(false); blend(() => $(key === "ideas" ? "idea" : "onThisDay").scrollIntoView({ block: "nearest" })); }
   };
 }
 
@@ -120,14 +120,19 @@ $("backupNow").onclick = () => $("backup").click();
 $("backupLater").onclick = () => { backupState({ later: Date.now() + 7 * 864e5 }); remindBackup(); };
 remindBackup();
 
-// ---------- one smooth dissolve ----------
-// The browser blends the old picture of the page into the new one, so whatever stays the same
-// does not flicker. Where it cannot, or less motion is wanted, the change is simply instant.
-if (document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
-  const draw = render;
-  render = (...args) => {
-    if (!window.event) return draw(...args); // not caused by the person, so no effect
-    const transition = document.startViewTransition(() => draw(...args));
-    transition.ready.catch(() => {}); // a quicker second tap skips the first blend
-  };
-}
+// ---------- which changes dissolve ----------
+// Only changes the person asked for; timers and resizing stay silent.
+const asTapped = (draw) => (...args) => (window.event ? blend(() => draw(...args)) : draw(...args));
+render = asTapped(render);
+renderRange = asTapped(renderRange);
+renderQuests = asTapped(renderQuests);
+showQuest = asTapped(showQuest);
+showNote = asTapped(showNote);
+window.onData = renderRange;
+// Panels that open and close (Devices, Completed, Other).
+addEventListener("click", (e) => {
+  const summary = e.target.closest("summary");
+  if (!calm || !summary) return;
+  e.preventDefault();
+  blend(() => (summary.parentElement.open = !summary.parentElement.open));
+});

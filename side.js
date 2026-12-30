@@ -1,6 +1,23 @@
 // Side panels: clock, weather, nearby spots, range and notes.
 let forecast = null;
 
+// ---------- one smooth dissolve ----------
+// The browser blends the old picture of the page into the new one, so whatever stays the same
+// does not flicker. Where it cannot, or less motion is wanted, the change is simply instant.
+const calm = Boolean(document.startViewTransition) && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+let waiting = null; // changes made by the same tap share one blend
+function blend(change) {
+  if (!calm) return change();
+  if (waiting) { waiting.push(change); return; }
+  waiting = [change];
+  const transition = document.startViewTransition(() => {
+    const changes = waiting;
+    waiting = null;
+    changes.forEach((c) => c());
+  });
+  transition.ready.catch(() => {}); // a quicker second tap skips the first blend
+}
+
 // Pick a type of place to page through all of them, nearest first.
 const PER_PAGE = 8, SPOT_CACHE = KEY + ".spots";
 let spotAll = [], spotPage = 0, spotRequest = 0;
@@ -11,23 +28,27 @@ function markKind(kind) {
   }
 }
 function showSpots() {
-  const pages = Math.ceil(spotAll.length / PER_PAGE);
-  $("spots").innerHTML = spotAll.slice(spotPage * PER_PAGE, (spotPage + 1) * PER_PAGE).map((s) =>
-    `<li><a href="https://www.openstreetmap.org/?mlat=${s.lat}&mlon=${s.lon}#map=17/${s.lat}/${s.lon}" target="_blank" rel="noopener" title="${esc(s.name)}">${esc(s.name)}</a></li>`).join("");
-  $("spots").classList.add("paged");
-  $("pager").hidden = false;
-  $("pageText").textContent = `Page ${spotPage + 1} of ${pages}`;
-  $("prevSpots").disabled = spotPage === 0;
-  $("nextSpots").disabled = spotPage >= pages - 1;
+  blend(() => {
+    const pages = Math.ceil(spotAll.length / PER_PAGE);
+    $("spots").innerHTML = spotAll.slice(spotPage * PER_PAGE, (spotPage + 1) * PER_PAGE).map((s) =>
+      `<li><a href="https://www.openstreetmap.org/?mlat=${s.lat}&mlon=${s.lon}#map=17/${s.lat}/${s.lon}" target="_blank" rel="noopener" title="${esc(s.name)}">${esc(s.name)}</a></li>`).join("");
+    $("spots").classList.add("paged");
+    $("pager").hidden = false;
+    $("pageText").textContent = `Page ${spotPage + 1} of ${pages}`;
+    $("prevSpots").disabled = spotPage === 0;
+    $("nextSpots").disabled = spotPage >= pages - 1;
+  });
 }
 // Clear the list, with an optional message.
 function setSpots(lines = []) {
   spotRequest++;
   spotAll = []; spotPage = 0;
   markKind(null);
-  $("spots").innerHTML = lines.join("");
-  $("spots").classList.remove("paged");
-  $("pager").hidden = true;
+  blend(() => {
+    $("spots").innerHTML = lines.join("");
+    $("spots").classList.remove("paged");
+    $("pager").hidden = true;
+  });
 }
 $("prevSpots").onclick = () => { spotPage--; showSpots(); };
 $("nextSpots").onclick = () => { spotPage++; showSpots(); };
@@ -97,7 +118,7 @@ async function loadWeather() {
       "&hourly=cloud_cover,precipitation_probability,weather_code&daily=sunrise,sunset&forecast_days=2&timezone=auto&timeformat=unixtime");
     if (mine !== weatherRequest) return; // a newer place was chosen
     forecast = result;
-    showWeather();
+    blend(showWeather);
   } catch {
     if (mine === weatherRequest) $("weather").textContent = "Could not load the forecast. Set the place again to retry.";
   }

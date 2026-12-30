@@ -234,6 +234,13 @@ function plot(groups, series, buckets, name, { share, open }) {
   return key + svg + hits.join("") + "</svg>";
 }
 
+// One short line for a graph with nothing to draw.
+function emptyLine(found) {
+  if (found) return "These photos have no date, so there is nothing to plot.";
+  const names = { "1d": " today", "1w": " in the last 7 days", "1m": " in the last 30 days", "1y": " in the last 12 months", all: "", custom: " in your chosen dates" };
+  return `No ${source === "all" ? "" : `${source} `}photos${names[scope]}.`;
+}
+
 // Draws the card for the selected setting (or shooting activity when none is).
 function drawChart(s, photos, unit, span) {
   for (const b of $("measure").children) b.classList.toggle("on", b.dataset.v === prefs.measure);
@@ -267,7 +274,7 @@ function drawChart(s, photos, unit, span) {
   $("chartNote").textContent = groups.size ? note : "";
   $("chart").innerHTML = groups.size
     ? plot(groups, series, buckets, UNITS[unit].label, { share: prefs.measure === "share", open: unit !== "hour" })
-    : '<p class="muted">No dated photos in this period.</p>';
+    : `<p class="muted">${emptyLine(photos.length)}</p>`;
 }
 
 function choose(change) {
@@ -440,6 +447,9 @@ function render() {
   if (none) $("chartNote").textContent = "";
   if (none) $("chart").innerHTML = '<p class="muted">No devices selected. Tick one in the Devices panel below.</p>';
   $("outings").textContent = none ? "" : outingLine(photos);
+  // With nothing to draw, the card shrinks to its title and one line.
+  $("chart").closest(".card").classList.toggle("blank", !$("chart").querySelector("svg"));
+  $("tilesNote").hidden = !usable.length;
 
   if (s) showBreakdown(s, photos.map((p) => p[s.id]).filter((v) => v != null));
   else showBreakdown(null, photos.map((p) => p.device));

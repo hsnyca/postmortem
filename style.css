@@ -316,10 +316,16 @@ p.light { margin: 8px 0; line-height: 1.35; }
 ::view-transition { pointer-events: none; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: .4s; animation-timing-function: ease-in-out; }
 @media (prefers-reduced-motion: no-preference) {
-  dialog[open], #themeMenu:not([hidden]), .calendar:not([hidden]), #tip:not([hidden]) { animation: appear .25s ease-out; }
+  #themeMenu:not([hidden]), .calendar:not([hidden]), #tip:not([hidden]) { animation: appear .25s ease-out; }
   button { transition: background-color .25s, border-color .25s, color .25s; }
 }
 @keyframes appear { from { opacity: 0; } }
+/* pop-ups fade both in and out */
+@media (prefers-reduced-motion: no-preference) {
+  dialog, dialog::backdrop { transition: opacity .3s ease, overlay .3s allow-discrete, display .3s allow-discrete; }
+  dialog:not([open]), dialog:not([open])::backdrop { opacity: 0; }
+  @starting-style { dialog[open], dialog[open]::backdrop { opacity: 0; } }
+}
 
 /* ---------- keep things in place while values change ---------- */
 #chart { min-height: 250px; }
@@ -333,3 +339,9 @@ p.light { margin: 8px 0; line-height: 1.35; }
   #top:not(:empty) { min-height: 206px; }
 }
 @media (max-width: 759px) { .chart-head h2 { flex-basis: 100%; } }
+
+/* nothing to draw: title and one line */
+.card.blank #measure, .card.blank #chartNote, .card.blank #top { display: none; }
+.card.blank #chart { min-height: 0; }
+.card.blank #chart p { margin: 8px 0 0; }
+.outings:empty, .tiles:empty { display: none; }
