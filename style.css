@@ -275,12 +275,9 @@ p.light { margin: 8px 0; line-height: 1.35; }
 #spots.paged li > * { min-width: 0; }
 
 /* ---------- graph type and measure ---------- */
-.chart-tools { justify-content: space-between; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; }
+.chart-tools { justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; }
 .chart-tools button { padding: 3px 10px; font-size: .8rem; }
-.chart-tools button:disabled { cursor: default; }
 #chart .key { min-height: 1.55em; }
-#chart text.total { font: 500 1.6rem Georgia, "Times New Roman", serif; fill: var(--ink); }
-#chart circle[data-tip], #chart path[data-tip] { cursor: pointer; }
 
 /* ---------- zooming in ---------- */
 .chart-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; }
@@ -306,3 +303,10 @@ p.light { margin: 8px 0; line-height: 1.35; }
 .backupline[hidden] { display: none; }
 .backupline span { flex: 1; min-width: 200px; }
 .backupline button { padding: 3px 12px; font-size: .85rem; }
+
+/* ---------- count and percentage side by side ---------- */
+#top .bar { grid-template-columns: minmax(96px, 190px) 1fr 76px; }
+.exact .bar { grid-template-columns: minmax(80px, 174px) 1fr 76px; }
+#top .bar b { white-space: nowrap; }
+@media (max-width: 759px) { #top .bar { grid-template-columns: 96px minmax(40px, 1fr) 72px; } .exact .bar { grid-template-columns: 80px minmax(40px, 1fr) 72px; } }
+#changelog::backdrop, #legend::backdrop, #welcome::backdrop { background: rgb(0 0 0 / .6); }
