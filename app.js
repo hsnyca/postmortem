@@ -144,7 +144,11 @@ const inPeriod = (date, p) => (date ? date >= p.from && date <= p.to : scope ===
 
 // ---------- graphs ----------
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-const COLOURS = ["var(--accent)", "#d9a23b", "#7b8fd4", "#c96a9b"], OTHER = "#8b8b86";
+// Shades of the chosen theme's accent, so custom themes work too. "Other" is a quiet neutral.
+const COLOURS = ["var(--accent)", "color-mix(in srgb, var(--accent) 50%, var(--ink))",
+  "color-mix(in srgb, var(--accent) 62%, var(--card))", "color-mix(in srgb, var(--accent) 34%, var(--card))"];
+const OTHER = "color-mix(in srgb, var(--muted) 34%, var(--card))";
+const DASHES = ["", "7 3", "2 3", "9 3 2 3", "4 4"]; // tells lines of one hue apart
 
 // The graph and the "Most used" list share one grouping: up to five values as they are,
 // otherwise the four most used plus "Other". Activity is grouped by device.
@@ -182,6 +186,15 @@ function donut(values, series) {
     const attrs = `fill="none" stroke="${p.colour}" stroke-width="34" data-tip="${p.label}: ${photosWord(n)}, ${Math.round(share * 100)}%"`;
     svg += parts.length === 1 ? `<circle cx="${W / 2}" cy="${H / 2}" r="82" ${attrs}/>`
       : `<path d="M${point(from)} A82 82 0 ${share > 0.5 ? 1 : 0} 1 ${point(to)}" ${attrs}/>`;
+  }
+  if (parts.length > 1) { // hairline gaps between neighbouring shades
+    let turn = 0;
+    for (const [, n] of parts) {
+      const a = turn * 2 * Math.PI, at = (r) => [W / 2 + r * Math.sin(a), H / 2 - r * Math.cos(a)];
+      const [x1, y1] = at(64), [x2, y2] = at(100);
+      svg += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--card)" stroke-width="2"/>`;
+      turn += n / total;
+    }
   }
   svg += `<text class="total" x="${W / 2}" y="${H / 2 + 2}" text-anchor="middle">${total}</text><text x="${W / 2}" y="${H / 2 + 20}" text-anchor="middle">photos</text></svg>`;
   return keyRow(parts.map(([p, n]) => [p.colour, `${p.label} ${Math.round((n / total) * 100)}%`])) + svg;
@@ -231,7 +244,7 @@ function plot(groups, series, buckets, name, { type, share, over }) {
       }
       if (type === "lines") return;
       const value = size(amount, i);
-      svg += `<rect x="${x(i) - w / 2}" y="${y(stacked + value)}" width="${w}" height="${y(stacked) - y(stacked + value)}" fill="${part.colour}"/>`;
+      svg += `<rect x="${x(i) - w / 2}" y="${y(stacked + value)}" width="${w}" height="${y(stacked) - y(stacked + value)}" fill="${part.colour}" stroke="var(--card)" stroke-width="${series.length > 1 ? 1 : 0}"/>`;
       stacked += value;
     });
     // The hover and tap area hugs the bar (the whole column for lines) and stays inside the graph.
@@ -248,10 +261,13 @@ function plot(groups, series, buckets, name, { type, share, over }) {
         open = true;
         dots += `<circle cx="${x(i)}" cy="${py}" r="2.5" fill="${part.colour}"/>`;
       });
-      svg += `<path d="${path}" fill="none" stroke="${part.colour}" stroke-width="2" stroke-linejoin="round"/>${dots}`;
+      svg += `<path d="${path}" fill="none" stroke="${part.colour}" stroke-width="2" stroke-linejoin="round" stroke-dasharray="${DASHES[n]}"/>${dots}`;
     });
   }
-  return keyRow(series.map((p) => [p.colour, p.label])) + svg + hits.join("") + "</svg>";
+  const key = type === "lines"
+    ? `<div class="key">${series.map((p, n) => `<span><svg width="22" height="8" aria-hidden="true"><line x1="0" x2="22" y1="4" y2="4" style="stroke:${p.colour}" stroke-width="2.5" stroke-dasharray="${DASHES[n]}"/></svg>${p.label}</span>`).join("")}</div>`
+    : keyRow(series.map((p) => [p.colour, p.label]));
+  return key + svg + hits.join("") + "</svg>";
 }
 
 // Draws the card for the selected setting (or shooting activity when none is).
