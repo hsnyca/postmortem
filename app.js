@@ -107,14 +107,13 @@ function devicePicker(all) {
   $("pick").hidden = shown.length < 2;
   if (shown.length < 2) $("pickList").hidden = true;
   const on = shown.filter((d) => !off.has(d));
-  $("pickBtn").textContent = `Devices: ${on.length === shown.length ? "all" : `${on.length} of ${shown.length}`} ▾`;
+  $("pickBtn").textContent = `${on.length === shown.length ? "All devices" : on.length ? `${on.length} of ${shown.length} devices` : "No devices"} ▾`;
   const rows = (type, title) => {
     const list = shown.filter((d) => typeOf({ device: d }) === type);
     return list.length ? `<p class="muted small">${title}</p>` + list.map((d) =>
-      `<div class="pick-row"><label><input type="checkbox" data-device="${esc(d)}" ${off.has(d) ? "" : "checked"}> ${esc(d)}</label>
-       <button type="button" data-only="${esc(d)}" aria-label="Show only ${esc(d)}">Only</button></div>`).join("") : "";
+      `<div class="pick-row"><label><input type="checkbox" data-device="${esc(d)}" ${off.has(d) ? "" : "checked"}> ${esc(d)}</label></div>`).join("") : "";
   };
-  $("pickList").innerHTML = rows("camera", "Cameras") + rows("drone", "Drones") + '<button type="button" data-all>Show all</button>';
+  $("pickList").innerHTML = rows("camera", "Cameras") + rows("drone", "Drones") + '<div class="pick-all"><button type="button" data-all>Show all</button><button type="button" data-none>Clear all</button></div>';
 }
 
 const median = (a) => {
@@ -367,11 +366,13 @@ function render() {
   const split = s ? ` Split by ${s.id === "iso" ? "ISO" : s.name.toLowerCase()}.` : devices > 1 ? " Split by device." : "";
   const skipped = skipsEmpty(unit) ? ` ${unit === "day" ? "Days" : "Hours"} without photos are left out.` : "";
   $("chartTitle").textContent = s ? `${s.name} over time` : "Shooting activity";
-  $("chartNote").textContent = `Photos per ${unit}.${split}${skipped}`;
+  $("chartNote").textContent = photos.length ? `Photos per ${unit}.${split}${skipped}` : "";
   tip.hidden = true;
   $("chart").innerHTML = chart(byMonth, seriesFor(s, [...byMonth.values()].flat()), { unit, from: span.from, to: span.to });
 
-  $("outings").textContent = outingLine(photos);
+  const none = !$("pick").hidden && $("pickBtn").textContent.startsWith("No devices");
+  if (none) $("chart").innerHTML = '<p class="muted">No devices selected. Tick one in the list under the photo count.</p>';
+  $("outings").textContent = none ? "" : outingLine(photos);
 
   if (s) showBreakdown(s, photos.map((p) => p[s.id]).filter((v) => v != null));
   else $("top").innerHTML = "";
@@ -579,11 +580,9 @@ $("pickList").onchange = (e) => {
   render();
 };
 $("pickList").onclick = (e) => {
-  const { only } = e.target.dataset;
-  const boxes = [...$("pickList").querySelectorAll("input")].map((b) => b.dataset.device);
-  if (only !== undefined) boxes.forEach((d) => (d === only ? off.delete(d) : off.add(d)));
-  else if ("all" in e.target.dataset) boxes.forEach((d) => off.delete(d));
-  else return;
+  const all = "all" in e.target.dataset;
+  if (!all && !("none" in e.target.dataset)) return;
+  $("pickList").querySelectorAll("input").forEach((b) => (all ? off.delete(b.dataset.device) : off.add(b.dataset.device)));
   render();
 };
 const closePick = () => { $("pickList").hidden = true; $("pickBtn").setAttribute("aria-expanded", false); };
