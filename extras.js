@@ -28,6 +28,7 @@ function ideas() {
 }
 
 window.onExtras = () => {
+  remindBackup();
   const list = show.ideas ? ideas() : [];
   const idea = $("idea");
   // One idea a day, so it does not change under your eyes.
@@ -91,3 +92,30 @@ new ResizeObserver(() => {
   document.body.style.paddingBottom = innerWidth < 760 ? "72px" : `${$("bar").offsetHeight}px`;
 }).observe($("bar"));
 render();
+
+// ---------- welcome ----------
+const welcome = () => { $("welcome").showModal(); };
+$("showWelcome").onclick = () => { $("legend").close(); welcome(); };
+$("welcome").addEventListener("close", () => { try { localStorage.setItem(KEY + ".welcomed", "1"); } catch {} });
+try { if (!localStorage.getItem(KEY + ".welcomed") && !Object.keys(data.photos).length) welcome(); } catch {}
+
+// ---------- backup reminder ----------
+function backupState(change) {
+  let state = {};
+  try { state = JSON.parse(localStorage.getItem(KEY + ".backup")) || {}; } catch {}
+  if (change) try { localStorage.setItem(KEY + ".backup", JSON.stringify(Object.assign(state, change))); } catch {}
+  return state;
+}
+function remindBackup() {
+  const count = Object.keys(data.photos).length, now = Date.now(), DAY = 864e5;
+  let state = backupState();
+  if (count && !state.first) state = backupState({ first: now });
+  const due = !demo && count > 0 && now > (state.later || 0) &&
+    (state.at ? now - state.at > 30 * DAY && count !== state.count : now - state.first > 7 * DAY);
+  $("backupLine").hidden = !due;
+}
+const backedUp = () => { backupState({ at: Date.now(), count: Object.keys(data.photos).length, later: 0 }); remindBackup(); };
+$("backup").addEventListener("click", backedUp);
+$("backupNow").onclick = () => $("backup").click();
+$("backupLater").onclick = () => { backupState({ later: Date.now() + 7 * 864e5 }); remindBackup(); };
+remindBackup();

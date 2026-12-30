@@ -97,12 +97,14 @@ body { min-height: 100vh; background: linear-gradient(var(--sky), var(--bg) 70%)
 :root[data-theme="turquoise"] { --accent: #1d7479; }
 :root[data-theme="plum"] { --accent: #855284; }
 :root[data-theme="terracotta"] { --accent: #b0532f; }
+:root[data-theme="lime"] { --accent: #3d7a2a; }
 @media (prefers-color-scheme: dark) {
   :root { --on: #1f1e1d; --accent: #62c4c3; }
   :root[data-theme="rose"] { --accent: #e08aa0; }
   :root[data-theme="turquoise"] { --accent: #62c4c3; }
   :root[data-theme="plum"] { --accent: #c99ac8; }
   :root[data-theme="terracotta"] { --accent: #d97757; }
+  :root[data-theme="lime"] { --accent: #97ee7d; }
 }
 :root { --sky: color-mix(in srgb, var(--accent) var(--tint), var(--bg)); }
 :root[data-time="dawn"], :root[data-time="dusk"] { --tint: 16%; }
@@ -286,3 +288,21 @@ p.light { margin: 8px 0; line-height: 1.35; }
 #trail button { border: 0; background: none; padding: 0; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; font-size: inherit; }
 #trail b { color: var(--ink); font-weight: 600; }
 #tip button { display: block; margin-top: 6px; width: 100%; padding: 4px 10px; pointer-events: auto; }
+
+/* ---------- colour theme list ---------- */
+#themePick { position: relative; }
+#themeMenu { position: absolute; z-index: 30; right: 0; bottom: calc(100% + 8px); min-width: 160px; max-height: 60vh; overflow-y: auto; display: flex; flex-direction: column; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 6px; box-shadow: 0 8px 24px rgb(0 0 0 / .25); }
+#themeMenu[hidden] { display: none; }
+#bar #themeMenu button { border: 0; background: none; text-align: left; padding: 6px 10px; flex: none; }
+#bar #themeMenu button.on, #bar #themeMenu button:hover { background: var(--line); }
+#themeMenu p { margin: 6px 0 2px; padding: 6px 10px 0; border-top: 1px solid var(--line); text-decoration: underline; text-underline-offset: 3px; text-align: left; }
+@media (max-width: 759px) {
+  #bar #themePick { flex-wrap: wrap; flex-shrink: 0; }
+  #themeMenu { position: static; width: 100%; margin-top: 6px; box-shadow: none; max-height: none; }
+}
+
+/* ---------- backup reminder ---------- */
+.backupline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; color: var(--muted); border-left: 3px solid var(--accent); padding-left: 12px; }
+.backupline[hidden] { display: none; }
+.backupline span { flex: 1; min-width: 200px; }
+.backupline button { padding: 3px 12px; font-size: .85rem; }

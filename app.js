@@ -161,7 +161,7 @@ const OTHER = "color-mix(in srgb, var(--muted) 50%, var(--card))";
 function seriesFor(s, values) {
   const list = counts(values);
   const name = (v) => (s ? s.fmt(v) : esc(v));
-  if (!s && list.length < 2) return [{ label: "Photos", colour: COLOURS[0], has: () => true }];
+  if (!s && list.length < 2) return [{ label: list.length ? esc(list[0][0]) : "Photos", named: list.length > 0, colour: COLOURS[0], has: () => true }];
   const top = list.length > 5 ? list.slice(0, 4) : list;
   const out = top.map(([v], i) => ({ label: name(v), colour: COLOURS[i] || OTHER, has: (x) => x === v }));
   if (list.length > top.length) {
@@ -243,7 +243,7 @@ function plot(groups, series, buckets, name, { type, share, open }) {
     series.forEach((part, n) => {
       const amount = amounts[n][i];
       if (!amount) return;
-      if (series.length > 1 && !(amount === count && part.label === name(key))) {
+      if ((series.length > 1 || part.named) && !(amount === count && part.label === name(key))) {
         lines.push(`${part.label}: ${amount}${share ? ` (${Math.round(size(amount, i))}%)` : ""}`);
       }
       if (type === "lines") return;
@@ -259,7 +259,7 @@ function plot(groups, series, buckets, name, { type, share, open }) {
     [...series.entries()].reverse().forEach(([n, part]) => {
       let path = "", dots = "", open = false;
       buckets.forEach((key, i) => {
-        if (share && !base(i)) { open = false; return; } // nothing to take a share of
+        if (!amounts[n][i]) { open = false; return; } // no zero points
         const py = y(size(amounts[n][i], i));
         path += `${open ? "L" : "M"}${x(i)} ${py}`;
         open = true;
@@ -757,7 +757,7 @@ $("restore").onchange = async (e) => {
 $("clear").onclick = () => {
   if (!confirm("Erase all saved photo data, quest history, notes, themes and place?")) return;
   data = blank(); demo = null; selected = null;
-  try { localStorage.removeItem(KEY + ".spots"); } catch {}
+  try { localStorage.removeItem(KEY + ".spots"); localStorage.removeItem(KEY + ".backup"); } catch {}
   save(); render(); renderQuests();
   window.onReset?.();
   $("status").textContent = "";

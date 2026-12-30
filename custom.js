@@ -1,5 +1,5 @@
 // Custom colour themes and the date picker.
-const BUILT_IN = ["turquoise", "rose", "plum", "terracotta"];
+const BUILT_IN = ["turquoise", "rose", "plum", "terracotta", "lime"];
 const HEX = /^#[0-9a-f]{6}$/i;
 const THEME_KEY = KEY + ".theme";
 
@@ -33,6 +33,34 @@ function paint(t) {
   PROPS.forEach((p, i) => root.style.setProperty(p, values[i]));
 }
 
+// Our own theme list: the browser's one cannot style the "Your themes" heading.
+function themeMenu(open) {
+  $("themeMenu").hidden = !open;
+  $("themeBtn").setAttribute("aria-expanded", open);
+}
+function drawThemeMenu() {
+  const select = $("theme");
+  $("themeBtn").textContent = `${select.selectedOptions[0]?.text || ""} ▾`;
+  const item = (o) => {
+    const b = Object.assign(document.createElement("button"), { type: "button", textContent: o.text, className: o.value === select.value ? "on" : "" });
+    b.dataset.v = o.value;
+    return b;
+  };
+  $("themeMenu").replaceChildren(...[...select.children].flatMap((node) => node.tagName === "OPTGROUP"
+    ? [Object.assign(document.createElement("p"), { textContent: node.label }), ...[...node.children].map(item)]
+    : [item(node)]));
+}
+$("themeBtn").onclick = () => themeMenu($("themeMenu").hidden);
+$("themeMenu").onclick = (e) => {
+  const { v } = e.target.dataset;
+  if (!v) return;
+  $("theme").value = v;
+  themeMenu(false);
+  $("theme").dispatchEvent(new Event("change", { bubbles: true }));
+};
+addEventListener("click", (e) => { if (!e.composedPath().includes($("themePick"))) themeMenu(false); });
+addEventListener("keydown", (e) => { if (e.key === "Escape") themeMenu(false); });
+
 let current = "turquoise";
 try { current = localStorage.getItem(THEME_KEY) || current; } catch {}
 const custom = () => data.themes.find((t) => `custom:${t.id}` === current);
@@ -48,6 +76,7 @@ function applyTheme(value) {
     $("theme").append(group);
   }
   $("theme").value = current;
+  drawThemeMenu();
   document.documentElement.dataset.theme = current;
   paint(custom());
   $("editTheme").hidden = $("deleteTheme").hidden = !custom();
