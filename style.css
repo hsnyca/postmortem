@@ -275,12 +275,13 @@ p.light { margin: 8px 0; line-height: 1.35; }
 #spots.paged li > * { min-width: 0; }
 
 /* ---------- graph type and measure ---------- */
-.chart-tools { justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin: 10px 0 0; }
-.chart-tools button { padding: 3px 10px; font-size: .8rem; }
 #chart .key { min-height: 1.55em; }
 
 /* ---------- zooming in ---------- */
-.chart-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; }
+.chart-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
+.chart-head h2 { margin: 0; }
+#measure { margin-left: auto; }
+#measure button { padding: 3px 10px; font-size: .8rem; }
 #trail { font-size: .85rem; color: var(--muted); }
 #trail button { border: 0; background: none; padding: 0; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; font-size: inherit; }
 #trail b { color: var(--ink); font-weight: 600; }
@@ -310,3 +311,13 @@ p.light { margin: 8px 0; line-height: 1.35; }
 #top .bar b { white-space: nowrap; }
 @media (max-width: 759px) { #top .bar { grid-template-columns: 96px minmax(40px, 1fr) 72px; } .exact .bar { grid-template-columns: 80px minmax(40px, 1fr) 72px; } }
 #changelog::backdrop, #legend::backdrop, #welcome::backdrop { background: rgb(0 0 0 / .6); }
+
+/* ---------- gentle motion, off for anyone who asks for less ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open], #themeMenu:not([hidden]), .calendar:not([hidden]) { animation: rise .2s ease-out; }
+  #tip:not([hidden]), #backupLine:not([hidden]) { animation: appear .18s ease-out; }
+  details[open] > :not(summary) { animation: appear .2s ease-out; }
+  button { transition: background-color .15s, border-color .15s, color .15s; }
+}
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+@keyframes appear { from { opacity: 0; } }

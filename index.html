@@ -5,7 +5,7 @@
   <meta name="color-scheme" content="light dark">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Photo Postmortem</title>
-  <link rel="stylesheet" href="style.css?v=4.1.0">
+  <link rel="stylesheet" href="style.css?v=4.2.0">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
@@ -82,11 +82,12 @@
       <div class="tiles" id="tiles"></div>
       <p class="muted caption outings" id="outings"></p>
       <div class="card">
-        <div class="chart-head"><h2 id="chartTitle"></h2><nav id="trail" aria-label="Zoomed period" hidden></nav></div>
-        <p class="muted" id="chartNote"></p>
-        <div class="row chart-tools">
+        <div class="chart-head">
+          <h2 id="chartTitle"></h2>
+          <nav id="trail" aria-label="Zoomed period" hidden></nav>
           <div class="seg" id="measure" role="group" aria-label="Show as"><button data-v="count">Count</button><button data-v="share">Share</button></div>
         </div>
+        <p class="muted" id="chartNote"></p>
         <div id="chart"></div>
         <div id="top"></div>
       </div>
@@ -152,7 +153,7 @@
       <button id="showIdeas" class="toggle" aria-pressed="true">Ideas</button>
       <button id="showMemories" class="toggle" aria-pressed="true">Memories</button>
       <button id="showLegend" class="toggle" aria-pressed="false">Legend</button>
-      <button id="version">v4.1.0</button>
+      <button id="version">v4.2.0</button>
     </footer>
   <button id="menu" aria-label="Open options" aria-expanded="false" aria-controls="bar">☰</button>
   <div id="shade" hidden></div>
@@ -205,6 +206,7 @@
   <dialog id="changelog">
     <h2>Changelog</h2>
     <div class="log-list">
+    <p><strong>v4.2.0</strong> Gentle animations, tidier graph header.</p>
     <p><strong>v4.1.0</strong> Simpler graph, percentages in the list.</p>
     <p><strong>v4.0.0</strong> Welcome note, backup reminder, Lime theme.</p>
     <p><strong>v3.9.0</strong> Open a bar to zoom in. Totals removed.</p>
@@ -245,11 +247,11 @@
   </dialog>
 
   <script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/full.umd.js"></script>
-  <script src="config.js?v=4.1.0"></script>
-  <script src="app.js?v=4.1.0"></script>
-  <script src="side.js?v=4.1.0"></script>
-  <script src="custom.js?v=4.1.0"></script>
-  <script src="extras.js?v=4.1.0"></script>
+  <script src="config.js?v=4.2.0"></script>
+  <script src="app.js?v=4.2.0"></script>
+  <script src="side.js?v=4.2.0"></script>
+  <script src="custom.js?v=4.2.0"></script>
+  <script src="extras.js?v=4.2.0"></script>
   <script>
     if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js");
   </script>
