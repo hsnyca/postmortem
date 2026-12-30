@@ -33,10 +33,11 @@ window.onExtras = () => {
   // One idea a day, so it does not change under your eyes.
   idea.textContent = list.length ? list[Math.floor(Date.now() / 864e5) % list.length]
     : "No idea yet. It takes at least 10 photos with some variety in their settings.";
-  idea.hidden = !show.ideas || (!list.length && !asked.has("ideas"));
+  idea.hidden = !show.ideas || (!list.length && !asked.has("ideas") && !Object.keys((demo || data.photos)).length);
   const memory = $("onThisDay");
   if (!show.memories) memory.hidden = true;
-  else if (memory.hidden && asked.has("memories")) {
+  // With photos loaded, a switched-on line always says something.
+  else if (memory.hidden && (asked.has("memories") || Object.keys((demo || data.photos)).length)) {
     memory.textContent = "No photos from this time in earlier years yet.";
     memory.hidden = false;
   }
@@ -66,7 +67,7 @@ addEventListener("keydown", (e) => { if (e.key === "Escape") drawer(false); });
 $("newTheme").addEventListener("click", () => drawer(false));
 $("editTheme").addEventListener("click", () => drawer(false));
 $("version").addEventListener("click", () => drawer(false));
-$("showLegend").onclick = () => { drawer(false); $("legend").showModal(); $("legend").scrollTop = 0; };
+$("showLegend").onclick = () => { drawer(false); $("legend").showModal(); $("legend").querySelector(".log-list").scrollTop = 0; };
 $("restore").addEventListener("change", () => {
   drawer(false);
   setTimeout(() => $("status").scrollIntoView({ block: "center" }), 300);

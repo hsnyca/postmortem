@@ -5,7 +5,7 @@
   <meta name="color-scheme" content="light dark">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Photo Postmortem</title>
-  <link rel="stylesheet" href="style.css?v=3.2.0">
+  <link rel="stylesheet" href="style.css?v=3.3.0">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
@@ -63,6 +63,10 @@
           <button data-v="all" class="on">All</button>
           <button data-v="camera">Camera</button>
           <button data-v="drone">Drone</button>
+        </div>
+        <div class="pick" id="pick" hidden>
+          <button type="button" id="pickBtn" aria-expanded="false" aria-controls="pickList">Devices: all ▾</button>
+          <div class="pick-list" id="pickList" hidden></div>
         </div>
         <span class="muted" id="count"></span>
       </div>
@@ -143,7 +147,7 @@
       <button id="showIdeas" class="toggle" aria-pressed="true">Ideas</button>
       <button id="showMemories" class="toggle" aria-pressed="true">Memories</button>
       <button id="showLegend">Legend</button>
-      <button id="version">v3.2.0</button>
+      <button id="version">v3.3.0</button>
     </footer>
   <button id="menu" aria-label="Open options" aria-expanded="false" aria-controls="bar">☰</button>
   <div id="shade" hidden></div>
@@ -151,6 +155,7 @@
   <dialog id="legend" aria-labelledby="legendTitle">
     <h2 id="legendTitle">Legend</h2>
     <p class="muted small">How this app counts and estimates things.</p>
+    <div class="log-list">
     <dl>
       <dt>Outing</dt><dd>A run of photos with no break longer than an hour. Its length runs from the first shot to the last. “Typical” is the middle outing.</dd>
       <dt>Most used</dt><dd>The single most frequent value in the chosen period and device filter.</dd>
@@ -160,11 +165,12 @@
       <dt>Time</dt><dd>The capturing device’s clock, with no time zone conversion. Photos are counted by the hour.</dd>
       <dt>Altitude</dt><dd>Height relative to the take-off point as the drone recorded it, not above the ground below.</dd>
       <dt>Golden hour</dt><dd>Estimated as the hour before sunset, not calculated from sun angle. The morning report covers the hour after sunrise.</dd>
-      <dt>Camera or drone</dt><dd>Guessed from the model name; phones count as cameras. Correct it under Devices.</dd>
+      <dt>Camera or drone</dt><dd>Guessed from the model name; phones count as cameras. Correct it under the Devices panel. With several devices, tick the ones to include next to the All, Camera and Drone buttons.</dd>
       <dt>Range</dt><dd>Distinct focal lengths, hours and shooting days. Variety, not a score.</dd>
       <dt>Ideas</dt><dd>Based on the last 30 days if they hold 10 photos or more, otherwise everything.</dd>
       <dt>Memories</dt><dd>The same date in an earlier year, or failing that within three days of it.</dd>
     </dl>
+    </div>
     <form method="dialog"><button>Close</button></form>
   </dialog>
 
@@ -183,6 +189,7 @@
   <dialog id="changelog">
     <h2>Changelog</h2>
     <div class="log-list">
+    <p><strong>v3.3.0</strong> Pick individual devices, matching pop-ups.</p>
     <p><strong>v3.2.0</strong> Cleaner graph scale, title nudged down.</p>
     <p><strong>v3.1.0</strong> Title lined up, another sample on demand, tidier changelog.</p>
     <p><strong>v3.0.0</strong> Varied sample data, neater graph tapping.</p>
@@ -214,11 +221,11 @@
   </dialog>
 
   <script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/full.umd.js"></script>
-  <script src="config.js?v=3.2.0"></script>
-  <script src="app.js?v=3.2.0"></script>
-  <script src="side.js?v=3.2.0"></script>
-  <script src="custom.js?v=3.2.0"></script>
-  <script src="extras.js?v=3.2.0"></script>
+  <script src="config.js?v=3.3.0"></script>
+  <script src="app.js?v=3.3.0"></script>
+  <script src="side.js?v=3.3.0"></script>
+  <script src="custom.js?v=3.3.0"></script>
+  <script src="extras.js?v=3.3.0"></script>
   <script>
     if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js");
   </script>

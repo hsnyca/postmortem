@@ -98,6 +98,24 @@ async function addFiles(list) {
 
 // ---------- report ----------
 let source = "all", selected = null;
+const off = new Set(); // devices unticked for this visit
+
+// A tick list of devices, offered when the current tab holds more than one.
+function devicePicker(all) {
+  const names = [...new Set(all.map((p) => p.device))].sort();
+  const shown = names.filter((d) => source === "all" || typeOf({ device: d }) === source);
+  $("pick").hidden = shown.length < 2;
+  if (shown.length < 2) $("pickList").hidden = true;
+  const on = shown.filter((d) => !off.has(d));
+  $("pickBtn").textContent = `Devices: ${on.length === shown.length ? "all" : `${on.length} of ${shown.length}`} ▾`;
+  const rows = (type, title) => {
+    const list = shown.filter((d) => typeOf({ device: d }) === type);
+    return list.length ? `<p class="muted small">${title}</p>` + list.map((d) =>
+      `<div class="pick-row"><label><input type="checkbox" data-device="${esc(d)}" ${off.has(d) ? "" : "checked"}> ${esc(d)}</label>
+       <button type="button" data-only="${esc(d)}" aria-label="Show only ${esc(d)}">Only</button></div>`).join("") : "";
+  };
+  $("pickList").innerHTML = rows("camera", "Cameras") + rows("drone", "Drones") + '<button type="button" data-all>Show all</button>';
+}
 
 const median = (a) => {
   const s = [...a].sort((x, y) => x - y), h = s.length >> 1;
@@ -142,7 +160,10 @@ const inPeriod = (date, p) => (date ? date >= p.from && date <= p.to : scope ===
 
 // One stacked bar per period. Each segment is a setting, or a range when there are too many to tell apart.
 function seriesFor(s, values) {
-  if (!s) return [{ label: "Photos", has: () => true }];
+  if (!s) { // shooting activity: one shade per device
+    const names = [...new Set(values)].sort();
+    return names.length < 2 ? [{ label: "Photos", has: () => true }] : names.map((d) => ({ label: esc(d), has: (x) => x === d }));
+  }
   const distinct = [...new Set(values)].sort((a, b) => (s.id === "orient" ? a.localeCompare(b) : a - b));
   if (distinct.length <= 6 || !RANGES[s.id]) return distinct.map((v) => ({ label: s.fmt(v), has: (x) => x === v }));
   const rangeOf = (v) => RANGES[s.id].find(([limit]) => v <= limit)[1];
@@ -196,7 +217,7 @@ function chart(groups, series, { unit, from, to }) {
     });
     // The hover and tap area hugs the bar and stays inside the graph. Short bars get a little more height.
     const hitW = Math.min(slot, Math.min(slot * 0.6, 40) + 8), hitTop = Math.max(0, Math.min(H - B - h(values.length) - 4, H - B - 28));
-    if (values.length) svg += `<rect class="hit" x="${x(i) - hitW / 2}" y="${hitTop}" width="${hitW}" height="${H - B - hitTop}" rx="4" data-tip="${esc(lines.filter(Boolean).join("\n"))}"/>`;
+    if (values.length) svg += `<rect class="hit" x="${x(i) - hitW / 2}" y="${hitTop}" width="${hitW}" height="${H - B - hitTop}" rx="4" data-tip="${lines.filter(Boolean).join("\n")}"/>`;
   });
   svg += "</svg>";
   const key = series.length > 1 ? `<div class="key">${series.map((p, i) => `<span><i style="background:${shade(i)}"></i>${p.label}</span>`).join("")}</div>` : "";
@@ -312,8 +333,9 @@ function render() {
   $("demoBanner").hidden = !demo;
   if (!all.length) return;
 
+  devicePicker(all);
   const span = period();
-  const photos = all.filter((p) => (source === "all" || typeOf(p) === source) && inPeriod(p.date, span));
+  const photos = all.filter((p) => !off.has(p.device) && (source === "all" || typeOf(p) === source) && inPeriod(p.date, span));
   $("count").textContent = `${photos.length} photo${photos.length === 1 ? "" : "s"}`;
 
   const usable = SETTINGS.filter((s) => (!s.only || (s.only === "drone" ? source === "drone" : source !== "drone")) && photos.some((p) => p[s.id] != null));
@@ -339,9 +361,10 @@ function render() {
   photos.filter((p) => p.date && (!s || p[s.id] != null)).forEach((p) => {
     const m = unit === "hour" ? p.hour : UNITS[unit].index(p.date);
     if (!byMonth.has(m)) byMonth.set(m, []);
-    byMonth.get(m).push(s ? p[s.id] : 1);
+    byMonth.get(m).push(s ? p[s.id] : p.device);
   });
-  const split = s ? ` Split by ${s.id === "iso" ? "ISO" : s.name.toLowerCase()}.` : "";
+  const devices = new Set(photos.map((p) => p.device)).size;
+  const split = s ? ` Split by ${s.id === "iso" ? "ISO" : s.name.toLowerCase()}.` : devices > 1 ? " Split by device." : "";
   const skipped = skipsEmpty(unit) ? ` ${unit === "day" ? "Days" : "Hours"} without photos are left out.` : "";
   $("chartTitle").textContent = s ? `${s.name} over time` : "Shooting activity";
   $("chartNote").textContent = `Photos per ${unit}.${split}${skipped}`;
@@ -374,19 +397,32 @@ function sample() {
   const who = SAMPLES[n], out = {}, now = new Date();
   const pick = (a) => a[Math.floor(Math.random() * a.length)];
   let id = 0;
-  // Four years of outings, a few of them recent so short periods have something to show.
+  // Three cameras and three drones. null means "use this shooter's habit".
+  const cameras = [
+    { device: "Sample mirrorless", focal: null, aperture: null, share: 3 },
+    { device: "Sample compact", focal: 28, aperture: 2.8, share: 2 },
+    { device: "Sample phone", focal: 6.9, aperture: 1.8, share: 1 },
+  ].flatMap((c) => Array(c.share).fill(c));
+  const drones = [
+    { device: "DJI (sample mini)", focal: 6.7, aperture: 1.7 },
+    { device: "DJI (sample air)", focal: 24, aperture: 2.8 },
+    { device: "DJI (sample FPV)", focal: 12.7, aperture: 2.8 },
+  ];
+  // Four years of outings: a few recent, and one a year ago today so Memories has something to show.
   for (let outing = 0; outing < 90; outing++) {
     const ago = Math.floor(Math.random() * (outing < 3 ? 7 : 1460));
-    const date = iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() - ago));
+    const date = outing === 3 ? iso(new Date(now.getFullYear() - 1, now.getMonth(), now.getDate()))
+      : iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() - ago));
+    const camera = pick(cameras), flyer = pick(drones);
     let minute = pick(who.hours) * 60 + Math.floor(Math.random() * 60);
     for (let shots = 5 + Math.floor(Math.random() * 12); shots > 0; shots--) {
-      const drone = Math.random() < who.drone;
+      const drone = Math.random() < who.drone, gear = drone ? flyer : camera;
       out[id++] = {
-        device: drone ? "DJI (sample drone)" : "Sample camera",
+        device: gear.device,
         date, minute, hour: Math.floor(minute / 60),
         orient: drone ? "Landscape" : pick(["Landscape", "Landscape", "Portrait"]),
-        focal: drone ? 6.7 : pick(who.focal),
-        aperture: drone ? 1.7 : pick(who.aperture),
+        focal: gear.focal ?? pick(who.focal),
+        aperture: gear.aperture ?? pick(who.aperture),
         shutter: pick(who.shutter),
         iso: pick(who.iso),
         altitude: drone ? pick([20, 40, 60, 80, 110]) : null,
@@ -533,6 +569,27 @@ $("tiles").onclick = (e) => {
   selected = selected === b.dataset.id ? null : b.dataset.id;
   render();
 };
+$("pickBtn").onclick = () => {
+  $("pickList").hidden = !$("pickList").hidden;
+  $("pickBtn").setAttribute("aria-expanded", !$("pickList").hidden);
+};
+$("pickList").onchange = (e) => {
+  const d = e.target.dataset.device;
+  if (e.target.checked) off.delete(d); else off.add(d);
+  render();
+};
+$("pickList").onclick = (e) => {
+  const { only } = e.target.dataset;
+  const boxes = [...$("pickList").querySelectorAll("input")].map((b) => b.dataset.device);
+  if (only !== undefined) boxes.forEach((d) => (d === only ? off.delete(d) : off.add(d)));
+  else if ("all" in e.target.dataset) boxes.forEach((d) => off.delete(d));
+  else return;
+  render();
+};
+const closePick = () => { $("pickList").hidden = true; $("pickBtn").setAttribute("aria-expanded", false); };
+document.addEventListener("click", (e) => { if (!e.composedPath().includes($("pick"))) closePick(); });
+addEventListener("keydown", (e) => { if (e.key === "Escape") closePick(); });
+
 $("devices").onclick = (e) => {
   const d = e.target.dataset.device;
   if (d === undefined) return;
