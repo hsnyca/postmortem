@@ -235,3 +235,21 @@ p.light { margin: 8px 0; line-height: 1.35; }
 /* the time range is the longest value, so it gets a smaller size to fit its box */
 .tile[data-id="hour"] strong { font-size: min(1.2rem, 15.5cqw); line-height: 1.7; }
 @media (max-width: 759px) { .tile { padding-inline: 9px; } }
+
+/* ---------- title level with the side panels ---------- */
+@media (min-width: 1180px) {
+  .layout main { padding-top: 0; }
+  .layout main h1 { line-height: 1.1; margin-top: 3px; }
+  .side.right .card:first-child { margin-top: 8px; }
+}
+
+/* ---------- sample data box ---------- */
+.banner { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.banner[hidden] { display: none; }
+#exitDemo { margin-left: auto; }
+
+/* ---------- changelog: one size, the list scrolls ---------- */
+#changelog { width: min(420px, calc(100vw - 32px)); height: min(480px, calc(100vh - 80px)); height: min(480px, calc(100dvh - 80px)); }
+#changelog[open] { display: flex; flex-direction: column; }
+#changelog h2 { margin-top: 0; }
+.log-list { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; margin-bottom: 12px; padding-right: 6px; }

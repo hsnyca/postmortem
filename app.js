@@ -546,7 +546,7 @@ $("drop").ondrop = (e) => { e.preventDefault(); $("drop").classList.remove("over
 addEventListener("dragover", (e) => e.preventDefault());
 addEventListener("drop", (e) => e.preventDefault());
 
-$("demo").onclick = () => { demo = sample(); $("demoName").textContent = SAMPLES[lastSample].name; render(); };
+$("demo").onclick = $("nextDemo").onclick = () => { demo = sample(); $("demoName").textContent = SAMPLES[lastSample].name; render(); };
 $("exitDemo").onclick = () => { demo = null; render(); };
 $("backup").onclick = () => {
   const a = document.createElement("a");
