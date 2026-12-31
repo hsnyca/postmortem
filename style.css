@@ -351,3 +351,16 @@ html.still *, html.still *::before, html.still *::after, html.still dialog::back
 .statusline { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .statusline p { margin: 8px 0 0; overflow-wrap: anywhere; }
 #status:empty, #status:empty + button { display: none; }
+
+/* the erase window */
+#eraseDialog { width: min(420px, calc(100vw - 32px)); }
+#eraseDialog .pick { display: flex; align-items: center; gap: 10px; padding: 6px 0; cursor: pointer; }
+#eraseDialog .every { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 10px; }
+#eraseDialog .sub { margin: 0 0 4px 28px; }
+#eraseDialog .sub p { margin: 6px 0; }
+#eraseDates { margin-top: 8px; }
+#eraseDialog .calendar { position: static; margin-top: 8px; }
+#eraseDialog .row.start { margin-top: 14px; gap: 8px; }
+#eraseDialog input[type="checkbox"] { flex: none; width: 17px; height: 17px; margin: 0; padding: 0; accent-color: var(--accent); }
+#eraseDialog .calendar { box-sizing: border-box; width: min(280px, 100%); }
+@media (max-width: 759px) { #eraseDialog .sub { margin-left: 0; } #eraseDialog .calendar { padding: 8px; } }

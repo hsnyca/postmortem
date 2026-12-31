@@ -149,10 +149,11 @@ function drawCalendar() {
 }
 function setDate(value) {
   field.value = value;
-  field.textContent = value ? nice(value) : field.id === "from" ? L("From", "Başlangıç") : L("To", "Bitiş");
+  field.textContent = value ? nice(value) : /from$/i.test(field.id) ? L("From", "Başlangıç") : L("To", "Bitiş");
   $("calendar").hidden = true;
   render();
   window.onData?.();
+  window.onDatePicked?.();
 }
 ["from", "to"].forEach((id) => ($(id).onclick = () => {
   if (!$("calendar").hidden && field === $(id)) { $("calendar").hidden = true; return; }
@@ -170,7 +171,7 @@ $("calendar").onclick = (e) => {
 };
 $("calendar").onchange = () => { view = new Date(+$("calYear").value, +$("calMonth").value, 1); drawCalendar(); };
 // composedPath still includes the calendar after its buttons have been redrawn.
-addEventListener("click", (e) => { if (!e.composedPath().includes($("custom"))) $("calendar").hidden = true; });
+addEventListener("click", (e) => { if (!e.composedPath().some((el) => el === $("custom") || el === $("eraseDates"))) $("calendar").hidden = true; });
 addEventListener("keydown", (e) => { if (e.key === "Escape") $("calendar").hidden = true; });
 
 // Themes can disappear or arrive when data is erased or restored.

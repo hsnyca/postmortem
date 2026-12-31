@@ -165,3 +165,86 @@ $("motion").onclick = () => {
   setMotion(!motion);
   try { localStorage.setItem(KEY + ".motion", motion ? "on" : "off"); } catch {}
 };
+
+// ---------- erase data ----------
+const eraseBoxes = () => [...document.querySelectorAll("#eraseDialog [data-erase]")];
+const ticked = (what) => document.querySelector(`#eraseDialog [data-erase="${what}"]`).checked;
+
+// The saved photos that fall in the chosen period. Undated ones only go with "All photos".
+function photosToErase() {
+  const when = $("eraseWhen").value, now = new Date(), today = iso(now);
+  const back = (days) => iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() - days));
+  const year = iso(new Date(now.getFullYear(), now.getMonth() - 11, 1)); // the same as 1Y
+  let from = $("eraseFrom").value, to = $("eraseTo").value;
+  if (from && to && from > to) [from, to] = [to, from];
+  const fits = {
+    all: () => true, today: (d) => d === today, week: (d) => d >= back(6), month: (d) => d >= back(29),
+    year: (d) => d >= year, older: (d) => d && d < year,
+    dates: (d) => Boolean(d && (from || to)) && (!from || d >= from) && (!to || d <= to),
+  }[when];
+  return Object.keys(data.photos).filter((id) => fits(data.photos[id].date));
+}
+
+function eraseState() {
+  $("erasePhotos").hidden = !ticked("photos");
+  $("eraseDates").hidden = $("eraseWhen").value !== "dates";
+  if ($("eraseDates").hidden) $("calendar").hidden = true;
+  const n = photosToErase().length;
+  $("eraseCount").textContent = L(`${n} of ${Object.keys(data.photos).length} saved photos`, `${Object.keys(data.photos).length} kayıtlı fotoğrafın ${n} tanesi`);
+  $("eraseEvery").checked = eraseBoxes().every((b) => b.checked) && $("eraseWhen").value === "all";
+  $("eraseGo").disabled = !eraseBoxes().some((b) => b.checked && (b.dataset.erase !== "photos" || n));
+}
+window.onDatePicked = () => { if ($("eraseDialog").open) eraseState(); };
+
+$("clear").onclick = () => {
+  drawer(false);
+  eraseBoxes().forEach((b) => (b.checked = false));
+  $("eraseWhen").value = "all";
+  for (const [id, label] of [["eraseFrom", L("From", "Başlangıç")], ["eraseTo", L("To", "Bitiş")]]) { $(id).value = ""; $(id).textContent = label; }
+  eraseState();
+  $("eraseDialog").showModal();
+};
+$("eraseDialog").addEventListener("change", (e) => {
+  if (e.target.id === "eraseEvery") { eraseBoxes().forEach((b) => (b.checked = e.target.checked)); $("eraseWhen").value = "all"; }
+  if (!e.target.closest("#calendar")) eraseState();
+});
+// The themed calendar is shared: it moves into this window for the two dates, then back.
+for (const id of ["eraseFrom", "eraseTo"]) {
+  $(id).onclick = () => {
+    const calendar = $("calendar");
+    if (!calendar.hidden && field === $(id)) { calendar.hidden = true; return; }
+    $("eraseDates").append(calendar);
+    field = $(id);
+    view = field.value ? new Date(field.value + "T00:00") : new Date();
+    drawCalendar();
+    calendar.hidden = false;
+  };
+}
+$("eraseDialog").addEventListener("close", () => { $("calendar").hidden = true; $("custom").append($("calendar")); });
+$("eraseCancel").onclick = () => $("eraseDialog").close();
+$("eraseBackup").onclick = () => $("backup").click();
+$("eraseGo").onclick = () => {
+  const photos = ticked("photos") ? photosToErase() : [];
+  const what = [
+    photos.length && L(`${photos.length} photo${photos.length === 1 ? "" : "s"}`, `${photos.length} fotoğraf`),
+    ticked("notes") && L("notes", "notlar"), ticked("quests") && L("quests and achievements", "görevler ve başarılar"),
+    ticked("themes") && L("your themes", "temalarınız"), ticked("place") && L("saved city", "kayıtlı şehir"),
+  ].filter(Boolean).join(", ");
+  if (!confirm(L(`Erase ${what}? This cannot be undone.`, `Şunlar silinsin mi: ${what}? Bu işlem geri alınamaz.`))) return;
+  photos.forEach((id) => delete data.photos[id]);
+  try {
+    if (ticked("photos") && !Object.keys(data.photos).length) { data.types = {}; localStorage.removeItem(KEY + ".backup"); }
+    if (ticked("place")) localStorage.removeItem(KEY + ".spots");
+  } catch {}
+  if (ticked("notes")) Object.assign(data, { notes: "", pages: [""] });
+  if (ticked("quests")) Object.assign(data, { done: [], seen: { walk: [], drone: [] }, current: {} });
+  if (ticked("themes")) data.themes = [];
+  if (ticked("place")) data.place = null;
+  if (ticked("photos")) { demo = null; selected = null; trail = []; off.clear(); }
+  save();
+  $("status").textContent = "";
+  $("eraseDialog").close();
+  render();
+  renderQuests();
+  window.onReset?.();
+};

@@ -40,11 +40,40 @@ function orientation(t) {
   return w === h ? "Square" : w > h ? "Landscape" : "Portrait";
 }
 
+// "Canon Canon EOS R6" and "NIKON CORPORATION NIKON D750" say the brand twice.
+const tidyName = (name) => String(name).replace(/\b(CORPORATION|CORP\.?|IMAGING|COMPANY|CAMERA AG|CO\.,? ?LTD\.?)(?=\s|$)/gi, "")
+  .replace(/\s+/g, " ").trim().replace(/^(\S+) (?=\1\b)/i, "");
+
+// A RAW file and its JPEG are one shot: same file name apart from the ending, same camera and minute.
+const stem = (name) => name.replace(/\.[^.]+$/, "").toLowerCase();
+const ending = (name) => name.slice(stem(name).length).toLowerCase();
+const shotKey = (name, p) => (p.date && p.minute != null ? [stem(name), p.date, p.minute, p.device].join("|") : null);
+const fileOf = (id) => id.split("|").slice(0, -3).join("|");
+const fill = (into, from) => { for (const k in from) into[k] ??= from[k]; };
+
+// Applies both rules to what is already saved. Returns true if anything changed.
+function tidyLibrary() {
+  const out = {}, shots = new Map();
+  let changed = false;
+  for (const [id, p] of Object.entries(data.photos)) {
+    const name = fileOf(id), device = tidyName(p.device);
+    const next = name ? [...id.split("|").slice(0, -1), device].join("|") : id;
+    if (device !== p.device) { p.device = device; changed = true; }
+    const key = name && shotKey(name, p), twin = key && shots.get(key);
+    if (twin && ending(twin.name) !== ending(name)) { fill(twin.rec, p); changed = true; continue; }
+    out[next] = p;
+    if (key) shots.set(key, { name, rec: p });
+  }
+  data.photos = out;
+  data.types = Object.fromEntries(Object.entries(data.types).map(([d, t]) => [tidyName(d), t]));
+  return changed;
+}
+
 function toRecord(t) {
   const taken = t.DateTimeOriginal || t.CreateDate;
   // EXIF text looks like "2026:12:26 16:11:05"; keep the camera's own clock.
   const m = /^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d):(\d\d)/.exec(taken || "");
-  const device = [t.Make, t.Model].filter(Boolean).join(" ").trim() || "Unknown device";
+  const device = tidyName([t.Make, t.Model].filter(Boolean).join(" ")) || "Unknown device";
   const rec = {
     device,
     date: m ? `${m[1]}-${m[2]}-${m[3]}` : null,
@@ -141,6 +170,12 @@ async function addFiles(list) {
   if (demo) demo = null;
   let added = 0, repeat = 0, updated = 0, unread = 0;
   const failed = [];
+  let pairs = 0;
+  const shots = new Map();
+  for (const [id, p] of Object.entries(data.photos)) {
+    const key = shotKey(fileOf(id), p);
+    if (key) shots.set(key, { name: fileOf(id), rec: p });
+  }
   const files = [...list];
   for (const [i, file] of files.entries()) {
     $("status").textContent = L(`Reading ${i + 1} of ${files.length}…`, `Okunuyor: ${i + 1} / ${files.length}…`);
@@ -158,6 +193,9 @@ async function addFiles(list) {
         } catch {}
       }
       const old = data.photos[id];
+      const key = shotKey(file.name, rec), twin = key && shots.get(key);
+      if (!old && twin && ending(twin.name) !== ending(file.name)) { fill(twin.rec, rec); pairs++; continue; }
+      if (key) shots.set(key, { name: file.name, rec });
       // Adding a photo again fills in details that older versions did not save.
       if (!old) added++; else if (JSON.stringify(old) !== JSON.stringify(rec)) updated++; else repeat++;
       data.photos[id] = rec;
@@ -165,6 +203,7 @@ async function addFiles(list) {
   }
   const parts = [L(`Added ${added}`, `${added} eklendi`)];
   if (updated) parts.push(L(`${updated} updated`, `${updated} güncellendi`));
+  if (pairs) parts.push(L(`${pairs} RAW+JPEG pair${pairs === 1 ? "" : "s"} counted once`, `${pairs} RAW+JPEG çifti bir kez sayıldı`));
   if (repeat) parts.push(L(`${repeat} already counted`, `${repeat} zaten sayılmış`));
   const names = failed.slice(0, 3).join(", ") + (failed.length > 3 ? "…" : "");
   if (unread) parts.push(L(`${unread} had no readable settings (${names})`, `${unread} dosyada okunabilir ayar yok (${names})`));
@@ -816,20 +855,13 @@ $("restore").onchange = async (e) => {
       if (/^[A-Z]{2}$/.test(country)) data.place.country = country;
     }
     data.themes = mergeThemes(data.themes, inData.themes);
+    tidyLibrary();
     demo = null;
     if (save()) $("status").textContent = L("Backup restored.", "Yedek geri yüklendi.");
     render(); renderQuests();
     window.onReset?.();
   } catch { $("status").textContent = L("That file is not a valid backup.", "Bu dosya geçerli bir yedek değil."); }
   e.target.value = "";
-};
-$("clear").onclick = () => {
-  if (!confirm(L("Erase all saved photo data, quest history, notes, themes and place?", "Kayıtlı tüm fotoğraf verileri, görev geçmişi, notlar, temalar ve konum silinsin mi?"))) return;
-  data = blank(); demo = null; selected = null;
-  try { localStorage.removeItem(KEY + ".spots"); localStorage.removeItem(KEY + ".backup"); } catch {}
-  save(); render(); renderQuests();
-  window.onReset?.();
-  $("status").textContent = "";
 };
 $("version").onclick = () => $("changelog").showModal();
 
@@ -868,6 +900,7 @@ addEventListener("resize", () => {
   drawnWidth = innerWidth;
   render();
 });
+if (tidyLibrary()) save(); // tidy what earlier versions saved
 render();
 renderQuests();
 
