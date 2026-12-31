@@ -71,7 +71,7 @@ function applyTheme(value) {
   $("theme").querySelector("optgroup")?.remove();
   if (data.themes.length) {
     const group = document.createElement("optgroup");
-    group.label = "Your themes";
+    group.label = L("Your themes", "Temalarınız");
     data.themes.forEach((t) => group.append(new Option(t.name, `custom:${t.id}`)));
     $("theme").append(group);
   }
@@ -89,7 +89,7 @@ function preview() {
   const t = draft(), ink = readable(t.card);
   paint(t);
   const weak = contrast(ink, t.card) < 4.5 || contrast(ink, t.bg) < 4.5 || contrast(t.accent, t.card) < 3;
-  $("themeWarn").textContent = weak ? "Some text may be hard to read with these colours." : "";
+  $("themeWarn").textContent = weak ? L("Some text may be hard to read with these colours.", "Bu renklerle bazı yazılar zor okunabilir.") : "";
 }
 // Turns whatever is on screen now into a #rrggbb value for the colour pickers.
 function onScreen(name) {
@@ -111,7 +111,7 @@ $("newTheme").onclick = () => openEditor(null);
 $("editTheme").onclick = () => openEditor(custom());
 $("deleteTheme").onclick = () => {
   const t = custom();
-  if (!t || !confirm(`Delete the theme "${t.name}"?`)) return;
+  if (!t || !confirm(L(`Delete the theme "${t.name}"?`, `"${t.name}" teması silinsin mi?`))) return;
   data.themes = data.themes.filter((x) => x !== t);
   save(); applyTheme("turquoise"); render();
 };
@@ -120,7 +120,7 @@ $("cancelTheme").onclick = () => $("themeDialog").close();
 $("themeDialog").onclose = () => { paint(custom()); render(); };
 $("themeForm").onsubmit = (e) => {
   e.preventDefault();
-  const t = { id: editing?.id || String(Date.now()), name: $("themeName").value.trim() || "My theme", ...draft() };
+  const t = { id: editing?.id || String(Date.now()), name: $("themeName").value.trim() || L("My theme", "Temam"), ...draft() };
   data.themes = editing ? data.themes.map((x) => (x.id === t.id ? t : x)) : [...data.themes, t];
   save();
   applyTheme(`custom:${t.id}`);
@@ -129,27 +129,27 @@ $("themeForm").onsubmit = (e) => {
 
 // ---------- calendar ----------
 let field = null, view = new Date();
-const nice = (v) => new Date(v + "T00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+const nice = (v) => new Date(v + "T00:00").toLocaleDateString(locale(), { day: "numeric", month: "short", year: "numeric" });
 
 function drawCalendar() {
   const y = view.getFullYear(), m = view.getMonth(), thisYear = new Date().getFullYear();
   const oldest = Object.values(demo || data.photos).reduce((a, p) => (p.date ? Math.min(a, +p.date.slice(0, 4)) : a), thisYear - 10);
-  const months = Array.from({ length: 12 }, (_, i) => `<option value="${i}" ${i === m ? "selected" : ""}>${new Date(2000, i).toLocaleString("en", { month: "long" })}</option>`);
+  const months = Array.from({ length: 12 }, (_, i) => `<option value="${i}" ${i === m ? "selected" : ""}>${new Date(2000, i).toLocaleString(locale(), { month: "long" })}</option>`);
   const years = Array.from({ length: thisYear - oldest + 1 }, (_, i) => thisYear - i).map((v) => `<option ${v === y ? "selected" : ""}>${v}</option>`);
   const blanks = (new Date(y, m, 1).getDay() + 6) % 7; // weeks start on Monday
-  let days = ["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((d) => `<span class="muted">${d}</span>`).join("") + "<span></span>".repeat(blanks);
+  let days = L(["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"], ["Pt", "Sa", "Ça", "Pe", "Cu", "Ct", "Pz"]).map((d) => `<span class="muted">${d}</span>`).join("") + "<span></span>".repeat(blanks);
   for (let d = 1; d <= new Date(y, m + 1, 0).getDate(); d++) {
     const v = iso(new Date(y, m, d));
     days += `<button type="button" data-day="${v}" class="${v === field.value ? "on" : ""} ${v === iso(new Date()) ? "today" : ""}">${d}</button>`;
   }
-  $("calendar").innerHTML = `<div class="cal-head"><button type="button" data-step="-1" aria-label="Previous month">←</button>
-    <select id="calMonth" aria-label="Month">${months.join("")}</select><select id="calYear" aria-label="Year">${years.join("")}</select>
-    <button type="button" data-step="1" aria-label="Next month">→</button></div>
-    <div class="cal-grid">${days}</div><button type="button" data-clear>Clear</button>`;
+  $("calendar").innerHTML = `<div class="cal-head"><button type="button" data-step="-1" aria-label="${L("Previous month", "Önceki ay")}">←</button>
+    <select id="calMonth" aria-label="${L("Month", "Ay")}">${months.join("")}</select><select id="calYear" aria-label="${L("Year", "Yıl")}">${years.join("")}</select>
+    <button type="button" data-step="1" aria-label="${L("Next month", "Sonraki ay")}">→</button></div>
+    <div class="cal-grid">${days}</div><button type="button" data-clear>${L("Clear", "Temizle")}</button>`;
 }
 function setDate(value) {
   field.value = value;
-  field.textContent = value ? nice(value) : field.id === "from" ? "From" : "To";
+  field.textContent = value ? nice(value) : field.id === "from" ? L("From", "Başlangıç") : L("To", "Bitiş");
   $("calendar").hidden = true;
   render();
   window.onData?.();

@@ -10,6 +10,7 @@ function ideas() {
   const recent = all.filter((p) => p.date >= month);
   const set = recent.length >= 10 ? recent : all;
   const when = set === recent ? "this month" : "so far";
+  const zaman = set === recent ? "Bu ay" : "Şimdiye kadar";
   if (set.length < 10) return [];
   const camera = set.filter((p) => typeOf(p) === "camera");
   const out = [];
@@ -19,11 +20,11 @@ function ideas() {
     return c.length > 1 ? { top: c[0][0], other: c[1][0], share: Math.round((100 * c[0][1]) / total) } : null;
   };
   const focal = habit(camera.map((p) => p.focal));
-  if (focal) out.push(`${focal.share}% of your camera shots ${when} were at ${focal.top} mm. Fancy a walk at ${focal.other} mm?`);
+  if (focal) out.push(L(`${focal.share}% of your camera shots ${when} were at ${focal.top} mm. Fancy a walk at ${focal.other} mm?`, `${zaman} kamera karelerinizin %${focal.share} kadarı ${focal.top} mm idi. ${focal.other} mm ile bir yürüyüşe ne dersiniz?`));
   const aperture = habit(camera.map((p) => p.aperture));
-  if (aperture) out.push(`f/${aperture.top} led your camera shots ${when} (${aperture.share}%). Try a few frames at f/${aperture.other}.`);
+  if (aperture) out.push(L(`f/${aperture.top} led your camera shots ${when} (${aperture.share}%). Try a few frames at f/${aperture.other}.`, `${zaman} kamera karelerinde f/${aperture.top} öndeydi (%${aperture.share}). Birkaç kare de f/${aperture.other} ile deneyin.`));
   const block = habit(set.map((p) => (p.hour == null ? null : Math.floor(p.hour / 3) * 3)));
-  if (block) out.push(`You often shoot around ${String(block.top + 1).padStart(2, "0")}:00. How about ${block.top >= 12 ? "a morning" : "an evening"} walk?`);
+  if (block) out.push(L(`You often shoot around ${String(block.top + 1).padStart(2, "0")}:00. How about ${block.top >= 12 ? "a morning" : "an evening"} walk?`, `Sık sık saat ${String(block.top + 1).padStart(2, "0")}:00 civarında çekiyorsunuz. Bir de ${block.top >= 12 ? "sabah" : "akşam"} yürüyüşüne ne dersiniz?`));
   return out;
 }
 
@@ -33,13 +34,13 @@ window.onExtras = () => {
   const idea = $("idea");
   // One idea a day, so it does not change under your eyes.
   idea.textContent = list.length ? list[Math.floor(Date.now() / 864e5) % list.length]
-    : "No idea yet. It takes at least 10 photos with some variety in their settings.";
+    : L("No idea yet. It takes at least 10 photos with some variety in their settings.", "Henüz fikir yok. Ayarları biraz çeşitli en az 10 fotoğraf gerekiyor.");
   idea.hidden = !show.ideas || (!list.length && !asked.has("ideas") && !Object.keys((demo || data.photos)).length);
   const memory = $("onThisDay");
   if (!show.memories) memory.hidden = true;
   // With photos loaded, a switched-on line always says something.
   else if (memory.hidden && (asked.has("memories") || Object.keys((demo || data.photos)).length)) {
-    memory.textContent = "No photos from this time in earlier years yet.";
+    memory.textContent = L("No photos from this time in earlier years yet.", "Önceki yıllarda bu zamandan henüz fotoğraf yok.");
     memory.hidden = false;
   }
   $("showIdeas").setAttribute("aria-pressed", show.ideas);
@@ -133,7 +134,34 @@ window.onData = renderRange;
 // Panels that open and close (Devices, Completed, Other).
 addEventListener("click", (e) => {
   const summary = e.target.closest("summary");
-  if (!calm || !summary) return;
+  if (!motion || !document.startViewTransition || !summary) return;
   e.preventDefault();
   blend(() => (summary.parentElement.open = !summary.parentElement.open));
 });
+
+// ---------- language and animation buttons ----------
+const languageButton = () => ($("language").textContent = L("Türkçe", "English")); // names the other one
+languageButton();
+$("language").onclick = () => {
+  lang = L("tr", "en");
+  try { localStorage.setItem(KEY + ".lang", lang); } catch {}
+  blend(() => {
+    applyLanguage();
+    languageButton();
+    $("status").textContent = "";
+    for (const id of ["from", "to"]) $(id).textContent = $(id).value ? nice($(id).value) : $(id).textContent;
+    applyTheme(current);
+    nameSample();
+    render();
+    renderQuests();
+    renderRange();
+    showNote();
+    tick();
+    showWeather();
+    if (spotAll.length) showSpots(); else setSpots();
+  });
+};
+$("motion").onclick = () => {
+  setMotion(!motion);
+  try { localStorage.setItem(KEY + ".motion", motion ? "on" : "off"); } catch {}
+};

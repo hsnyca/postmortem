@@ -343,3 +343,6 @@ p.light { margin: 8px 0; line-height: 1.35; }
 .card.blank #chart { min-height: 0; }
 .card.blank #chart p { margin: 8px 0 0; }
 .outings:empty, .tiles:empty { display: none; }
+
+/* the Animation button turns every movement off */
+html.still *, html.still *::before, html.still *::after, html.still dialog::backdrop { animation: none !important; transition: none !important; }

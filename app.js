@@ -9,19 +9,19 @@ let demo = null; // sample data lives only in memory
 
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(data)); return true; }
-  catch { $("status").textContent = "Could not save in this browser. Use Back up to keep your data."; return false; }
+  catch { $("status").textContent = L("Could not save in this browser. Use Back up to keep your data.", "Bu tarayıcıya kaydedilemedi. Verilerinizi korumak için Yedekle'yi kullanın."); return false; }
 }
 
 // ---------- settings ----------
 const shutterText = (s) => (s >= 1 ? `${+s.toFixed(1)}s` : `1/${Math.round(1 / s)}`);
 const SETTINGS = [
-  { id: "focal", name: "Focal length", fmt: (v) => `${v} mm` },
-  { id: "aperture", name: "Aperture", fmt: (v) => `f/${v}` },
-  { id: "shutter", name: "Shutter", fmt: shutterText, log: true },
+  { id: "focal", get name() { return L("Focal length", "Odak uzaklığı"); }, fmt: (v) => `${v} mm` },
+  { id: "aperture", get name() { return L("Aperture", "Diyafram"); }, fmt: (v) => `f/${v}` },
+  { id: "shutter", get name() { return L("Shutter", "Enstantane"); }, fmt: shutterText, log: true },
   { id: "iso", name: "ISO", fmt: (v) => `${v}`, log: true },
-  { id: "hour", name: "Time of day", fmt: (v) => `${String(v).padStart(2, "0")}:00–${String(v).padStart(2, "0")}:59` },
-  { id: "orient", name: "Orientation", fmt: (v) => v, only: "notdrone" },
-  { id: "altitude", name: "Altitude", fmt: (v) => `${v} m`, only: "drone" },
+  { id: "hour", get name() { return L("Time of day", "Günün saati"); }, fmt: (v) => `${String(v).padStart(2, "0")}:00–${String(v).padStart(2, "0")}:59` },
+  { id: "orient", get name() { return L("Orientation", "Yön"); }, fmt: (v) => L(v, { Landscape: "Yatay", Portrait: "Dikey", Square: "Kare" }[v]), only: "notdrone" },
+  { id: "altitude", get name() { return L("Altitude", "İrtifa"); }, fmt: (v) => `${v} m`, only: "drone" },
 ];
 
 const DRONE = /dji|autel|parrot|skydio|hasselblad l\dd|^fc\d{3,4}/i;
@@ -62,12 +62,12 @@ function toRecord(t) {
 }
 
 async function addFiles(list) {
-  if (!window.exifr) { $("status").textContent = "The photo reader did not load. Check your connection and refresh."; return; }
+  if (!window.exifr) { $("status").textContent = L("The photo reader did not load. Check your connection and refresh.", "Fotoğraf okuyucu yüklenemedi. Bağlantınızı kontrol edip sayfayı yenileyin."); return; }
   if (demo) demo = null;
   let added = 0, repeat = 0, updated = 0, unread = 0;
   const files = [...list];
   for (const [i, file] of files.entries()) {
-    $("status").textContent = `Reading ${i + 1} of ${files.length}…`;
+    $("status").textContent = L(`Reading ${i + 1} of ${files.length}…`, `Okunuyor: ${i + 1} / ${files.length}…`);
     try {
       const tags = await exifr.parse(file, { xmp: true, reviveValues: false });
       const rec = tags && toRecord(tags);
@@ -87,10 +87,10 @@ async function addFiles(list) {
       data.photos[id] = rec;
     } catch { unread++; }
   }
-  const parts = [`Added ${added}`];
-  if (updated) parts.push(`${updated} updated`);
-  if (repeat) parts.push(`${repeat} already counted`);
-  if (unread) parts.push(`${unread} had no readable settings`);
+  const parts = [L(`Added ${added}`, `${added} eklendi`)];
+  if (updated) parts.push(L(`${updated} updated`, `${updated} güncellendi`));
+  if (repeat) parts.push(L(`${repeat} already counted`, `${repeat} zaten sayılmış`));
+  if (unread) parts.push(L(`${unread} had no readable settings`, `${unread} dosyada okunabilir ayar yok`));
   $("status").textContent = parts.join(" · ");
   save();
   render();
@@ -112,7 +112,7 @@ function counts(values) {
 }
 
 const monthIndex = (date) => +date.slice(0, 4) * 12 + +date.slice(5, 7) - 1;
-const monthName = (i) => new Date(Math.floor(i / 12), i % 12).toLocaleString("en", { month: "short", year: "2-digit" });
+const monthName = (i) => new Date(Math.floor(i / 12), i % 12).toLocaleString(locale(), { month: "short", year: "2-digit" });
 
 // ---------- time period ----------
 let scope = "1y";
@@ -120,7 +120,7 @@ const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0
 const dayIndex = (date) => Date.UTC(+date.slice(0, 4), date.slice(5, 7) - 1, +date.slice(8, 10)) / 864e5;
 const UNITS = {
   hour: { index: null, label: (i) => `${String(i).padStart(2, "0")}:00` },
-  day: { index: dayIndex, label: (i) => new Date(i * 864e5).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }) },
+  day: { index: dayIndex, label: (i) => new Date(i * 864e5).toLocaleDateString(locale(), { day: "numeric", month: "short", timeZone: "UTC" }) },
   month: { index: monthIndex, label: monthName },
   year: { index: (date) => +date.slice(0, 4), label: (i) => `${i}` },
 };
@@ -160,13 +160,13 @@ const OTHER = "color-mix(in srgb, var(--muted) 50%, var(--card))";
 // otherwise the four most used plus "Other". Activity is grouped by device.
 function seriesFor(s, values) {
   const list = counts(values);
-  const name = (v) => (s ? s.fmt(v) : esc(v));
-  if (!s && list.length < 2) return [{ label: list.length ? esc(list[0][0]) : "Photos", named: list.length > 0, colour: COLOURS[0], has: () => true }];
+  const name = (v) => (s ? s.fmt(v) : esc(deviceName(v)));
+  if (!s && list.length < 2) return [{ label: list.length ? esc(deviceName(list[0][0])) : L("Photos", "Fotoğraf"), named: list.length > 0, colour: COLOURS[0], has: () => true }];
   const top = list.length > 5 ? list.slice(0, 4) : list;
   const out = top.map(([v], i) => ({ label: name(v), colour: COLOURS[i] || OTHER, has: (x) => x === v }));
   if (list.length > top.length) {
     const named = new Set(top.map(([v]) => v));
-    out.push({ label: "Other", colour: OTHER, has: (x) => !named.has(x) });
+    out.push({ label: L("Other", "Diğer"), other: true, colour: OTHER, has: (x) => !named.has(x) });
   }
   return out;
 }
@@ -179,21 +179,24 @@ const prefs = { measure: "count" };
 try { Object.assign(prefs, JSON.parse(localStorage.getItem(PREFS))); } catch {}
 
 // Whole percentages; a sliver still says it is there.
-const percent = (n, total) => (n && n / total < 0.005 ? "<1%" : `${Math.round((n / total) * 100)}%`);
-const photosWord = (n) => `${n} photo${n === 1 ? "" : "s"}`;
+const percent = (n, total) => {
+  const sign = (v) => L(`${v}%`, `%${v}`);
+  return n && n / total < 0.005 ? `<${sign(1)}` : sign(Math.round((n / total) * 100));
+};
+const photosWord = (n) => L(`${n} photo${n === 1 ? "" : "s"}`, `${n} fotoğraf`);
 const keyRow = (items) => `<div class="key">${items.map(([colour, text]) => `<span><i style="background:${colour}"></i>${text}</span>`).join("")}</div>`;
 
 // groups: bucket -> values. Draws stacked bars, as counts or shares.
 function plot(groups, series, buckets, name, { share, open }) {
-  const W = $("chart").clientWidth || 700, H = 220, L = 58, R = 12, T = 10, B = 26;
+  const W = $("chart").clientWidth || 700, H = 220, LEFT = 58, R = 12, T = 10, B = 26;
   const inBucket = buckets.map((key) => groups.get(key) || []);
   const amounts = series.map((p) => inBucket.map((v) => v.filter(p.has).length));
   const base = (i) => inBucket[i].length; // a share is of its own period
   const size = (n, i) => (share ? (base(i) ? (n / base(i)) * 100 : 0) : n);
   const max = share ? 100
     : Math.max(1, ...inBucket.map((v) => v.length));
-  const slot = (W - L - R) / Math.max(buckets.length, 6);
-  const start = L + (W - L - R - slot * buckets.length) / 2; // a few bars sit in the middle
+  const slot = (W - LEFT - R) / Math.max(buckets.length, 6);
+  const start = LEFT + (W - LEFT - R - slot * buckets.length) / 2; // a few bars sit in the middle
   const x = (i) => start + (i + 0.5) * slot;
   // Gridlines sit on round numbers: steps of 1, 2 or 5 (then tens, hundreds), at most four of them.
   let gap = 1;
@@ -202,9 +205,9 @@ function plot(groups, series, buckets, name, { share, open }) {
   const ceiling = Math.ceil(max / gap) * gap;
   const y = (n) => H - B - (n / ceiling) * (H - T - B);
 
-  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Photos graph">`;
+  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${L("Photos graph", "Fotoğraf grafiği")}">`;
   for (let n = 0; n <= ceiling; n += gap) {
-    svg += `<line x1="${L}" x2="${W - R}" y1="${y(n)}" y2="${y(n)}" stroke="var(--line)"/><text x="${L - 8}" y="${y(n) + 4}" text-anchor="end">${n}${share ? "%" : ""}</text>`;
+    svg += `<line x1="${LEFT}" x2="${W - R}" y1="${y(n)}" y2="${y(n)}" stroke="var(--line)"/><text x="${LEFT - 8}" y="${y(n) + 4}" text-anchor="end">${share ? L(`${n}%`, `%${n}`) : n}</text>`;
   }
   const step = Math.ceil(buckets.length / (W < 500 ? 4 : 8)) || 1;
   const hits = [];
@@ -236,9 +239,12 @@ function plot(groups, series, buckets, name, { share, open }) {
 
 // One short line for a graph with nothing to draw.
 function emptyLine(found) {
-  if (found) return "These photos have no date, so there is nothing to plot.";
+  if (found) return L("These photos have no date, so there is nothing to plot.", "Bu fotoğraflarda tarih yok, çizilecek bir şey yok.");
   const names = { "1d": " today", "1w": " in the last 7 days", "1m": " in the last 30 days", "1y": " in the last 12 months", all: "", custom: " in your chosen dates" };
-  return `No ${source === "all" ? "" : `${source} `}photos${names[scope]}.`;
+  const adlar = { "1d": "Bugün ", "1w": "Son 7 günde ", "1m": "Son 30 günde ", "1y": "Son 12 ayda ", all: "", custom: "Seçilen tarihlerde " };
+  const tur = { all: "", camera: "kamera ", drone: "drone " }[source];
+  const text = L(`No ${source === "all" ? "" : `${source} `}photos${names[scope]}.`, `${adlar[scope]}${tur}fotoğraf${tur ? "ı" : ""} yok.`);
+  return text[0].toLocaleUpperCase(lang) + text.slice(1);
 }
 
 // Draws the card for the selected setting (or shooting activity when none is).
@@ -247,7 +253,7 @@ function drawChart(s, photos, unit, span) {
   const used = photos.filter((p) => (s ? p[s.id] != null : true));
   const value = (p) => (s ? p[s.id] : p.device);
   const series = seriesFor(s, used.map(value));
-  const what = s ? (s.id === "iso" ? "ISO" : s.name.toLowerCase()) : "device";
+  const what = s ? (s.id === "iso" ? "ISO" : s.name.toLocaleLowerCase(lang)) : L("device", "cihaz");
   const groups = new Map();
   let buckets = [];
   shownUnit = unit;
@@ -266,9 +272,14 @@ function drawChart(s, photos, unit, span) {
     if (!span.from && unit === "month") first = Math.min(first, last - 5);
     buckets = Array.from({ length: last - first + 1 }, (_, i) => first + i);
   }
-  const title = s ? `${s.name}<span class="over"> over time</span>` : "Shooting activity";
-  const how = matchMedia("(pointer: coarse)").matches ? "Tap a bar, then Open, to zoom in." : "Click a bar to zoom in.";
-  const note = `Photos per ${unit}.${series.length > 1 ? ` Split by ${what}.` : ""}${skipsEmpty(unit) ? " Days without photos are left out." : ""}${unit === "hour" ? "" : ` ${how}`}`;
+  const title = s ? `${s.name}<span class="over">${L(" over time", " · zaman içinde")}</span>` : L("Shooting activity", "Çekim etkinliği");
+  const touch = matchMedia("(pointer: coarse)").matches;
+  const how = touch ? L("Tap a bar, then Open, to zoom in.", "Yakınlaşmak için bir sütuna, sonra Aç'a dokunun.") : L("Click a bar to zoom in.", "Yakınlaşmak için bir sütuna tıklayın.");
+  const per = L(unit, { hour: "Saat", day: "Gün", month: "Ay", year: "Yıl" }[unit]);
+  const note = [L(`Photos per ${per}.`, `${per} başına fotoğraf.`),
+    series.length > 1 ? L(`Split by ${what}.`, `Ayrım: ${what}.`) : "",
+    skipsEmpty(unit) ? L("Days without photos are left out.", "Fotoğrafsız günler gösterilmez.") : "",
+    unit === "hour" ? "" : how].filter(Boolean).join(" ");
 
   $("chartTitle").innerHTML = title;
   $("chartNote").textContent = groups.size ? note : "";
@@ -290,7 +301,7 @@ function setPeriod({ scope: next, from, to }) {
   scope = next;
   for (const [id, value] of [["from", from], ["to", to]]) {
     $(id).value = value;
-    $(id).textContent = value ? nice(value) : id === "from" ? "From" : "To";
+    $(id).textContent = value ? nice(value) : id === "from" ? L("From", "Başlangıç") : L("To", "Bitiş");
   }
   document.querySelectorAll(".scope button").forEach((x) => x.classList.toggle("on", x.dataset.v === scope));
   $("custom").hidden = scope !== "custom";
@@ -305,14 +316,17 @@ function zoom(key) {
   const today = iso(new Date()), now = period();
   if (to > today) to = today;
   // Remember where we were, named as the period button or the bar that led there.
-  const label = scope === "custom" ? trail[trail.length - 1]?.next || "Custom" : scope === "all" ? "All" : scope.toUpperCase();
-  trail.push({ scope, from: scope === "custom" ? now.from : "", to: scope === "custom" ? now.to : "", label, next: shownUnit === "month" ? new Date(Math.floor(key / 12), key % 12).toLocaleDateString("en-GB", { month: "short", year: "numeric" }) : UNITS[shownUnit].label(key) });
+  const was = scope, previous = trail[trail.length - 1], unit = shownUnit;
+  const label = () => (was === "custom" ? previous?.next() || L("Custom", "Özel")
+    : was === "all" ? L("All", "Tümü") : L(was.toUpperCase(), { "1d": "1G", "1w": "1H", "1m": "1A", "1y": "1Y" }[was]));
+  const next = () => (unit === "month" ? new Date(Math.floor(key / 12), key % 12).toLocaleDateString(locale(), { month: "short", year: "numeric" }) : UNITS[unit].label(key));
+  trail.push({ scope, from: scope === "custom" ? now.from : "", to: scope === "custom" ? now.to : "", label, next });
   setPeriod({ scope: "custom", from, to });
 }
 function drawTrail() {
   $("trail").hidden = !trail.length;
-  $("trail").innerHTML = trail.map((t, i) => `<button type="button" data-back="${i}">${t.label}</button> › `).join("") +
-    (trail.length ? `<b>${trail[trail.length - 1].next}</b>` : "");
+  $("trail").innerHTML = trail.map((t, i) => `<button type="button" data-back="${i}">${t.label()}</button> › `).join("") +
+    (trail.length ? `<b>${trail[trail.length - 1].next()}</b>` : "");
 }
 $("trail").onclick = (e) => {
   const i = e.target.dataset.back;
@@ -333,7 +347,7 @@ function showTip(e, offer) {
   if (!text) return;
   tip.textContent = text;
   if (offer && open !== undefined) {
-    const button = Object.assign(document.createElement("button"), { type: "button", textContent: "Open ›" });
+    const button = Object.assign(document.createElement("button"), { type: "button", textContent: L("Open ›", "Aç ›") });
     button.onclick = () => { tip.hidden = true; zoom(+open); };
     tip.append(button);
   }
@@ -361,10 +375,10 @@ function showBreakdown(s, values) {
   const rows = series.map((p) => [p, values.filter(p.has).length]);
   const max = Math.max(...rows.map(([, n]) => n)), total = values.length;
   const row = (label, n, colour) => barRow(label, n, max, colour, total);
-  $("top").innerHTML = `<p class='muted'>${s ? "Most used" : "Devices used"}</p>` + rows.map(([p, n]) => p.label !== "Other"
+  $("top").innerHTML = `<p class='muted'>${s ? L("Most used", "En çok kullanılan") : L("Devices used", "Kullanılan cihazlar")}</p>` + rows.map(([p, n]) => !p.other
     ? `<div class="bar">${row(p.label, n, p.colour)}</div>`
     : `<details class="range" ${otherOpen ? "open" : ""}><summary class="bar">${row(p.label, n, p.colour)}</summary>
-       <div class="exact">${list.slice(4).map(([v, c]) => `<div class="bar">${row(s ? s.fmt(v) : esc(v), c, p.colour)}</div>`).join("")}</div></details>`).join("");
+       <div class="exact">${list.slice(4).map(([v, c]) => `<div class="bar">${row(s ? s.fmt(v) : esc(deviceName(v)), c, p.colour)}</div>`).join("")}</div></details>`).join("");
 }
 // toggle does not bubble, so listen on the way down.
 $("top").addEventListener("toggle", (e) => { if (e.target.matches("details.range")) otherOpen = e.target.open; }, true);
@@ -381,8 +395,12 @@ function onThisDay() {
       if (!found.length) continue;
       const top = (k) => counts(found.map((p) => p[k]).filter((v) => v != null))[0]?.[0];
       const focal = top("focal"), hour = top("hour");
-      line.textContent = `${ago === 1 ? "A year" : `${ago} years`} ago ${spread ? "this week" : "today"}: ${found.length} photo${found.length === 1 ? "" : "s"}` +
-        (focal != null ? `, mostly at ${focal} mm` : "") + (hour != null ? ` around ${String(hour).padStart(2, "0")}:00` : "") + ".";
+      const n = photosWord(found.length);
+      line.textContent = L(
+        `${ago === 1 ? "A year" : `${ago} years`} ago ${spread ? "this week" : "today"}: ${n}` +
+          (focal != null ? `, mostly at ${focal} mm` : "") + (hour != null ? ` around ${String(hour).padStart(2, "0")}:00` : "") + ".",
+        `${ago} yıl önce ${spread ? "bu hafta" : "bugün"}: ${n}` +
+          (focal != null ? `, çoğu ${focal} mm` : "") + (hour != null ? `, saat ${String(hour).padStart(2, "0")}:00 civarı` : "") + ".");
       line.hidden = false;
       return;
     }
@@ -393,15 +411,17 @@ function onThisDay() {
 // Photos less than an hour apart belong to the same outing.
 function outingLine(photos) {
   const times = photos.filter((p) => p.date && p.minute != null).map((p) => dayIndex(p.date) * 1440 + p.minute).sort((a, b) => a - b);
-  if (!times.length) return photos.length ? "Add your photos again to see your outings." : "";
+  if (!times.length) return photos.length ? L("Add your photos again to see your outings.", "Çekim turlarını görmek için fotoğrafları yeniden ekleyin.") : "";
   const outings = [];
   for (const t of times) {
     const last = outings[outings.length - 1];
     if (last && t - last.end <= 60) { last.end = t; last.n++; } else outings.push({ start: t, end: t, n: 1 });
   }
   const minutes = median(outings.map((o) => o.end - o.start)), n = median(outings.map((o) => o.n));
-  const length = minutes < 1 ? "under a minute" : minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
-  return `${outings.length} outing${outings.length === 1 ? "" : "s"} in this period. A typical one: ${length}, ${n} photo${n === 1 ? "" : "s"}.`;
+  const h = Math.floor(minutes / 60), m = minutes % 60;
+  const length = minutes < 1 ? L("under a minute", "bir dakikadan az") : minutes < 60 ? L(`${minutes} min`, `${minutes} dk`) : L(`${h} h ${m} min`, `${h} sa ${m} dk`);
+  return L(`${outings.length} outing${outings.length === 1 ? "" : "s"} in this period. A typical one: ${length}, ${photosWord(n)}.`,
+    `Bu dönemde ${outings.length} çekim turu. Tipik bir tur: ${length}, ${photosWord(n)}.`);
 }
 
 function render() {
@@ -417,7 +437,7 @@ function render() {
   if (new Set(all.map((p) => p.device)).size < 2) off.clear(); // nothing to choose between
   const span = period();
   const photos = all.filter((p) => !off.has(p.device) && (source === "all" || typeOf(p) === source) && inPeriod(p.date, span));
-  $("count").textContent = `${photos.length} photo${photos.length === 1 ? "" : "s"}`;
+  $("count").textContent = photosWord(photos.length);
 
   const usable = SETTINGS.filter((s) => (!s.only || (s.only === "drone" ? source === "drone" : source !== "drone")) && photos.some((p) => p[s.id] != null));
   if (!usable.some((s) => s.id === selected)) selected = null;
@@ -443,9 +463,12 @@ function render() {
   drawChart(s, photos, unit, span);
 
   const chosen = all.filter((p) => !off.has(p.device)), none = !chosen.length;
-  if (off.size) $("count").textContent += ` from ${new Set(chosen.map((p) => p.device)).size} of ${new Set(all.map((p) => p.device)).size} devices`;
+  if (off.size) {
+    const used = new Set(chosen.map((p) => p.device)).size, total = new Set(all.map((p) => p.device)).size;
+    $("count").textContent += L(` from ${used} of ${total} devices`, ` · ${total} cihazın ${used} tanesi`);
+  }
   if (none) $("chartNote").textContent = "";
-  if (none) $("chart").innerHTML = '<p class="muted">No devices selected. Tick one in the Devices panel below.</p>';
+  if (none) $("chart").innerHTML = `<p class="muted">${L("No devices selected. Tick one in the Devices panel below.", "Cihaz seçili değil. Aşağıdaki Cihazlar panelinden birini işaretleyin.")}</p>`;
   $("outings").textContent = none ? "" : outingLine(photos);
   // With nothing to draw, the card shrinks to its title and one line.
   $("chart").closest(".card").classList.toggle("blank", !$("chart").querySelector("svg"));
@@ -457,10 +480,10 @@ function render() {
   const listed = counts(all.map((p) => p.device)), several = listed.length > 1;
   $("devices").innerHTML = ["camera", "drone"].map((type) => {
     const group = listed.filter(([d]) => typeOf({ device: d }) === type);
-    return group.length ? `<p class="muted small">${type === "camera" ? "Cameras" : "Drones"}</p>` + group.map(([d, n]) =>
+    return group.length ? `<p class="muted small">${type === "camera" ? L("Cameras", "Kameralar") : L("Drones", "Dronelar")}</p>` + group.map(([d, n]) =>
       `<div class="row device"><label>${several ? `<input type="checkbox" data-pick="${esc(d)}" ${off.has(d) ? "" : "checked"}>` : ""}
-       <span>${esc(d)} <span class="muted">(${n})</span></span></label>
-       <button data-device="${esc(d)}">${type}</button></div>`).join("") : "";
+       <span>${esc(deviceName(d))} <span class="muted">(${n})</span></span></label>
+       <button data-device="${esc(d)}">${L(type, type === "camera" ? "kamera" : "drone")}</button></div>`).join("") : "";
   }).join("");
   $("pickAll").hidden = !several;
 }
@@ -474,6 +497,11 @@ const SAMPLES = [
   { name: "drone weekender", hours: [8, 9, 10, 14, 15, 15, 16, 17], focal: [24, 35], aperture: [2.8, 4], shutter: [1 / 500, 1 / 1000], iso: [100, 100, 200], drone: 0.7 },
 ];
 let lastSample = -1;
+function nameSample() {
+  if (lastSample < 0) return;
+  const tr = ["erkenci kuş", "öğle arası yürüyüşçüsü", "altın saat avcısı", "gece kuşu", "hafta sonu drone'cusu"];
+  $("demoName").textContent = L(SAMPLES[lastSample].name, tr[lastSample]);
+}
 function sample() {
   let n = Math.floor(Math.random() * (SAMPLES.length - (lastSample < 0 ? 0 : 1)));
   if (lastSample >= 0 && n >= lastSample) n++;
@@ -521,7 +549,7 @@ function sample() {
 let kind = "walk", quest = null;
 
 // Milestones only ever unlock; there are no streaks to lose.
-const niceDay = (d) => new Date(d.split("/").reverse().join("-") + "T00:00").toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+const niceDay = (d) => new Date(d.split("/").reverse().join("-") + "T00:00").toLocaleDateString(locale(), { day: "numeric", month: "short", year: "numeric" });
 function achievements() {
   const first = new Map(); // the first time each quest was completed
   data.done.forEach((q) => { if (!first.has(q.text)) first.set(q.text, q.date); });
@@ -529,13 +557,13 @@ function achievements() {
   const drone = all.filter(([t]) => CONFIG.quests.drone.includes(t));
   const walk = all.filter(([t]) => CONFIG.quests.walk.includes(t));
   return [
-    ["First steps", "Complete a quest", all, 1],
-    ["Warming up", "Complete 3 quests", all, 3],
-    ["Wanderer", "Complete 10 quests", all, 10],
-    ["Cartographer", "Complete 25 quests", all, 25],
-    ["Lift-off", "Complete a drone quest", drone, 1],
-    ["Sky collector", "Complete every drone quest", drone, CONFIG.quests.drone.length],
-    ["Street collector", "Complete every walking quest", walk, CONFIG.quests.walk.length],
+    [L("First steps", "İlk adımlar"), L("Complete a quest", "Bir görev tamamlayın"), all, 1],
+    [L("Warming up", "Isınma turu"), L("Complete 3 quests", "3 görev tamamlayın"), all, 3],
+    [L("Wanderer", "Gezgin"), L("Complete 10 quests", "10 görev tamamlayın"), all, 10],
+    [L("Cartographer", "Haritacı"), L("Complete 25 quests", "25 görev tamamlayın"), all, 25],
+    [L("Lift-off", "Kalkış"), L("Complete a drone quest", "Bir drone görevi tamamlayın"), drone, 1],
+    [L("Sky collector", "Gökyüzü koleksiyoncusu"), L("Complete every drone quest", "Tüm drone görevlerini tamamlayın"), drone, CONFIG.quests.drone.length],
+    [L("Street collector", "Sokak koleksiyoncusu"), L("Complete every walking quest", "Tüm yürüyüş görevlerini tamamlayın"), walk, CONFIG.quests.walk.length],
   ].map(([name, how, list, goal]) => ({ name, how, goal, have: Math.min(list.length, goal), date: list[goal - 1]?.[1] }));
 }
 const checkItem = (on, title, detail) =>
@@ -584,20 +612,21 @@ function renderQuests() {
   renameQuests();
   showQuest();
   window.onData?.();
-  $("questSummary").textContent = `Completed (${data.done.length})`;
+  $("questSummary").textContent = L(`Completed (${data.done.length})`, `Tamamlanan (${data.done.length})`);
   const badges = achievements().map((a) =>
     checkItem(Boolean(a.date), a.name, a.date ? `${a.how} · ${niceDay(a.date)}` : `${a.how} · ${a.have}/${a.goal}`)).join("");
-  const done = data.done.slice().reverse().map((q) => checkItem(true, esc(q.text), niceDay(q.date))).join("");
-  $("questLog").innerHTML = `<h3>Achievements</h3><ul class="checks">${badges}</ul>
-    <h3>Quests</h3><ul class="checks">${done || "<li class='muted'>Your finished quests will appear here.</li>"}</ul>`;
+  const done = data.done.slice().reverse().map((q) => checkItem(true, esc(questLine(q.text)), niceDay(q.date))).join("");
+  $("questLog").innerHTML = `<h3>${L("Achievements", "Başarılar")}</h3><ul class="checks">${badges}</ul>
+    <h3>${L("Quests", "Görevler")}</h3><ul class="checks">${done || `<li class="muted">${L("Your finished quests will appear here.", "Tamamladığınız görevler burada görünecek.")}</li>`}</ul>`;
 }
 // No quest comes back until every other one of its kind has had a turn.
 // Each tab remembers its quest until you roll another one.
 function showQuest() {
   const current = data.current?.[kind];
   quest = current?.text || null;
-  $("questText").textContent = !current ? "Roll for a small reason to go outside."
-    : current.done ? "Nice one. Roll again whenever you like." : current.text;
+  $("questText").textContent = !current ? L("Roll for a small reason to go outside.", "Dışarı çıkmak için küçük bir bahane çekin.")
+    : current.done ? L("Nice one. Roll again whenever you like.", "Güzel. İstediğiniz zaman yeniden çekin.") : questLine(current.text);
+  $("questHint").textContent = kind === "drone" ? L("Fly only where legal and safe.", "Yalnızca yasal ve güvenli yerlerde uçurun.") : L("No rush. Any day counts.", "Acele yok. Her gün olur.");
   $("done").disabled = !current || current.done;
 }
 
@@ -627,7 +656,6 @@ function segment(id, onPick) {
 }
 segment("questKind", (v) => {
   kind = v;
-  $("questHint").textContent = v === "drone" ? "Fly only where legal and safe." : "No rush. Any day counts.";
   showQuest();
 });
 segment("source", (v) => { source = v; render(); });
@@ -678,7 +706,7 @@ $("drop").ondrop = (e) => { e.preventDefault(); $("drop").classList.remove("over
 addEventListener("dragover", (e) => e.preventDefault());
 addEventListener("drop", (e) => e.preventDefault());
 
-$("demo").onclick = $("nextDemo").onclick = () => { demo = sample(); $("demoName").textContent = SAMPLES[lastSample].name; render(); };
+$("demo").onclick = $("nextDemo").onclick = () => { demo = sample(); nameSample(); render(); };
 $("exitDemo").onclick = () => { demo = null; render(); };
 $("backup").onclick = () => {
   const a = document.createElement("a");
@@ -707,14 +735,14 @@ $("restore").onchange = async (e) => {
     if (!data.place && Number.isFinite(inData.place?.lat) && Number.isFinite(inData.place?.lon)) data.place = { name: String(inData.place.name), lat: inData.place.lat, lon: inData.place.lon };
     data.themes = mergeThemes(data.themes, inData.themes);
     demo = null;
-    if (save()) $("status").textContent = "Backup restored.";
+    if (save()) $("status").textContent = L("Backup restored.", "Yedek geri yüklendi.");
     render(); renderQuests();
     window.onReset?.();
-  } catch { $("status").textContent = "That file is not a valid backup."; }
+  } catch { $("status").textContent = L("That file is not a valid backup.", "Bu dosya geçerli bir yedek değil."); }
   e.target.value = "";
 };
 $("clear").onclick = () => {
-  if (!confirm("Erase all saved photo data, quest history, notes, themes and place?")) return;
+  if (!confirm(L("Erase all saved photo data, quest history, notes, themes and place?", "Kayıtlı tüm fotoğraf verileri, görev geçmişi, notlar, temalar ve konum silinsin mi?"))) return;
   data = blank(); demo = null; selected = null;
   try { localStorage.removeItem(KEY + ".spots"); localStorage.removeItem(KEY + ".backup"); } catch {}
   save(); render(); renderQuests();
@@ -739,7 +767,7 @@ $("changelog").addEventListener("close", () => {
 });
 // Confetti goes inside the dialog, otherwise it would fall behind it.
 function celebrate() {
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (!motion) return;
   const colours = ["var(--accent)", "#f2c14e", "#e86a92", "#7aa2f7", "#8fd19e"];
   for (let i = 0; i < 90; i++) {
     const bit = document.createElement("i");

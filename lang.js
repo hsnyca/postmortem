@@ -1,0 +1,123 @@
+// English and Turkish. The page is written in English; this file holds the Turkish.
+let lang = "en";
+try { lang = localStorage.getItem("postmortem.v1.lang") === "tr" ? "tr" : "en"; } catch {}
+// For text made by the scripts.
+const L = (en, tr) => (lang === "tr" ? tr : en);
+const locale = () => L("en-GB", "tr-TR");
+
+// For text written in index.html, keyed by the English.
+const TR = {
+  "Today": "Bugün", "City": "Şehir", "Set": "Ayarla", "Use my location": "Konumumu kullan",
+  "Your place is sent to Open-Meteo and OpenStreetMap.": "Konumunuz Open-Meteo ve OpenStreetMap'e gönderilir.",
+  "Nearby spots": "Yakındaki yerler", "Views": "Manzara", "Landmarks": "Tarihi", "Parks": "Parklar",
+  "Previous results": "Önceki sonuçlar", "Next results": "Sonraki sonuçlar",
+  "Map data © OpenStreetMap contributors. A listing does not mean drones are allowed.": "Harita verisi © OpenStreetMap katkıcıları. Listede olması drone uçurmanın serbest olduğu anlamına gelmez.",
+  "What your camera says you did. Photos are read on this device and never uploaded.": "Kameranıza göre neler yaptınız. Fotoğraflar bu cihazda okunur, hiçbir yere yüklenmez.",
+  "Add photos": "Fotoğraf ekle", "Drop originals here. JPEG works best; RAW support varies.": "Orijinalleri buraya bırakın. En iyisi JPEG; RAW desteği değişir.",
+  "Choose photos": "Fotoğraf seç", "No photos yet.": "Henüz fotoğraf yok.", "Look around with sample data": "Örnek verilerle göz atın",
+  "Sample data (": "Örnek veri (", "), not saved.": "), kaydedilmez.", "Try another": "Başka dene", "Exit": "Çık",
+  "Your history lives only in this browser. Save a copy?": "Geçmişiniz yalnızca bu tarayıcıda duruyor. Bir kopya kaydedilsin mi?",
+  "Back up": "Yedekle", "Later": "Sonra", "All": "Tümü", "Camera": "Kamera", "Drone": "Drone", "Time period": "Zaman aralığı",
+  "1D": "1G", "1W": "1H", "1M": "1A", "1Y": "1Y", "Custom": "Özel", "From": "Başlangıç", "To": "Bitiş", "Choose a date": "Tarih seçin",
+  "Your most used settings. Tap one to see it over time.": "En çok kullandığınız ayarlar. Zaman içindeki değişimini görmek için birine dokunun.",
+  "Zoomed period": "Yakınlaştırılan dönem", "Show as": "Gösterim", "Count": "Sayı", "Share": "Oran", "Devices": "Cihazlar",
+  "Tick the devices to include. Counts cover all your photos, whatever period is selected. Tap a type if a device was sorted wrongly.": "Dahil edilecek cihazları işaretleyin. Sayılar, seçili dönemden bağımsız olarak tüm fotoğraflarınızı kapsar. Bir cihaz yanlış sınıflandıysa türüne dokunun.",
+  "Show all": "Tümünü göster", "Clear all": "Tümünü kaldır", "Range": "Çeşitlilik", "Quest": "Görev", "On foot": "Yürüyüş",
+  "Roll a quest": "Görev çek", "Done it": "Yaptım", "Notes": "Notlar", "Shot ideas, places, things to try": "Çekim fikirleri, yerler, denenecekler",
+  "Previous page": "Önceki sayfa", "Next page": "Sonraki sayfa", "Add page": "Sayfa ekle", "Delete page": "Sayfayı sil",
+  "Options": "Seçenekler", "Open options": "Seçenekleri aç", "Restore": "Geri yükle", "Erase all": "Tümünü sil",
+  "Colour": "Renk", "Colour theme": "Renk teması", "Turquoise": "Turkuaz", "Rose": "Gül", "Plum": "Erik", "Terracotta": "Kiremit", "Lime": "Limon",
+  "New theme": "Yeni tema", "Edit": "Düzenle", "Delete": "Sil", "Ideas": "Fikirler", "Memories": "Anılar", "Legend": "Açıklamalar", "Animation": "Animasyon",
+  "Welcome": "Hoş geldiniz", "Add photos.": "Fotoğraf ekleyin.", "They are read on this device and never uploaded.": "Bu cihazda okunur, hiçbir yere yüklenmez.",
+  "Tap a setting": "Bir ayara dokunun", "to see how it changes over time.": "ve zaman içinde nasıl değiştiğini görün.",
+  "Tap a bar": "Bir sütuna dokunun", "to zoom in, from years down to hours.": "ve yıllardan saatlere kadar yakınlaşın.", "Got it": "Anladım",
+  "How this app counts and estimates things.": "Uygulamanın nasıl saydığı ve tahmin ettiği.",
+  "Outing": "Çekim turu", "A run of photos with no break longer than an hour. Its length runs from the first shot to the last. “Typical” is the middle outing.": "Arasında bir saatten uzun boşluk olmayan fotoğraflar. Süresi ilk kareden son kareye kadardır. “Tipik”, ortadaki turdur.",
+  "Most used": "En çok kullanılan", "The single most frequent value in the chosen period and device filter.": "Seçili dönem ve cihazlarda en sık görülen değer.",
+  "Graph": "Grafik", "Bar height is the number of photos. Share makes every bar full height, to compare the mix between periods. With more than five values, the four most used are shown and the rest become “Other”.": "Sütun yüksekliği fotoğraf sayısıdır. Oran, dönemler arasındaki dağılımı karşılaştırmak için her sütunu tam boy yapar. Beşten fazla değer varsa en çok kullanılan dördü gösterilir, kalanı “Diğer” olur.",
+  "Zooming in": "Yakınlaştırma", "Open a year to see its months, a month for its days, a day for its hours. Click a bar, or tap it and then Open. The whole page follows; use the trail beside the graph title to go back.": "Aylarını görmek için bir yılı, günlerini görmek için bir ayı, saatlerini görmek için bir günü açın. Sütuna tıklayın ya da dokunup Aç'ı seçin. Tüm sayfa buna uyar; geri dönmek için grafik başlığının yanındaki izi kullanın.",
+  "Month or year": "Ay mı yıl mı", "Long histories switch to years: beyond three years, or sooner on a narrow screen.": "Uzun geçmişler yıllara geçer: üç yıldan sonra, dar ekranda daha erken.",
+  "Focal length": "Odak uzaklığı", "The lens value recorded in the file, not the 35 mm equivalent.": "Dosyaya kaydedilen lens değeri; 35 mm eşdeğeri değil.",
+  "Time": "Saat", "The capturing device’s clock, with no time zone conversion. Photos are counted by the hour.": "Çeken cihazın saati; saat dilimi dönüşümü yapılmaz. Fotoğraflar saat saat sayılır.",
+  "Altitude": "İrtifa", "Height relative to the take-off point as the drone recorded it, not above the ground below.": "Drone'un kaydettiği, kalkış noktasına göre yükseklik; altındaki zemine göre değil.",
+  "Golden hour": "Altın saat", "Estimated as the hour before sunset, not calculated from sun angle. The morning report covers the hour after sunrise.": "Güneş açısından hesaplanmaz; gün batımından önceki saat olarak alınır. Sabah bilgisi gün doğumundan sonraki saati kapsar.",
+  "Camera or drone": "Kamera mı drone mu", "Guessed from the model name; phones count as cameras. Correct it under the Devices panel. With several devices, tick which to include in the Devices panel under the graph.": "Model adından tahmin edilir; telefonlar kamera sayılır. Cihazlar panelinden düzeltebilirsiniz. Birden çok cihaz varsa grafiğin altındaki Cihazlar panelinden hangilerinin dahil olacağını seçin.",
+  "Distinct focal lengths, hours and shooting days. Variety, not a score.": "Farklı odak uzaklıkları, saatler ve çekim günleri. Puan değil, çeşitlilik.",
+  "Based on the last 30 days if they hold 10 photos or more, otherwise everything.": "Son 30 günde 10 veya daha fazla fotoğraf varsa onlara, yoksa tümüne dayanır.",
+  "The same date in an earlier year, or failing that within three days of it.": "Önceki bir yılın aynı günü; yoksa o günün üç gün çevresi.",
+  "Backup reminder": "Yedek hatırlatıcı", "Appears after a week without any backup, or a month after your last one if you have added photos since. “Later” hides it for a week.": "Hiç yedek yoksa bir hafta sonra, varsa son yedekten bir ay sonra (yeni fotoğraf eklediyseniz) görünür. “Sonra” bir hafta gizler.",
+  "Show the welcome again": "Karşılamayı yeniden göster", "Close": "Kapat",
+  "Custom theme": "Özel tema", "Your theme": "Temanız", "Name": "Ad", "Accent": "Vurgu", "Background": "Arka plan", "Panels": "Paneller", "Save": "Kaydet", "Cancel": "Vazgeç",
+  "Changelog": "Sürüm notları",
+};
+
+// Quests are saved in English and translated only when shown. Ones you write yourself stay as written.
+const QUESTS_TR = {
+  "Photograph something that looks like a face.": "Yüze benzeyen bir şey fotoğraflayın.",
+  "Follow one colour for ten minutes.": "On dakika boyunca tek bir rengi takip edin.",
+  "Find a reflection that beats the real thing.": "Aslından daha güzel bir yansıma bulun.",
+  "Shoot a scene from knee height.": "Bir sahneyi diz hizasından çekin.",
+  "Find a door with a personality.": "Karakteri olan bir kapı bulun.",
+  "Capture a shadow without its owner.": "Sahibi görünmeyen bir gölge yakalayın.",
+  "Photograph the oldest electronics you can find.": "Bulabildiğiniz en eski elektronik aleti çekin.",
+  "Find a pattern, then what breaks it.": "Bir desen bulun, sonra onu bozan şeyi.",
+  "Make a tangle of cables look beautiful.": "Bir kablo yumağını güzel gösterin.",
+  "Take a turn you usually walk past.": "Hep yanından geçtiğiniz bir köşeden dönün.",
+  "Frame something inside something else.": "Bir şeyi başka bir şeyin içinden çerçeveleyin.",
+  "Photograph a sound, however you like.": "Bir sesi fotoğraflayın, nasıl isterseniz.",
+  "Find something tiny that looks huge.": "Kocaman görünen minicik bir şey bulun.",
+  "Shoot ten frames at one focal length.": "Tek odak uzaklığında on kare çekin.",
+  "Catch an animal that is unimpressed by you.": "Sizi hiç umursamayan bir hayvan yakalayın.",
+  "Find the best light within fifty steps.": "Elli adım içindeki en güzel ışığı bulun.",
+  "Find a letter hiding in the architecture.": "Mimaride saklanan bir harf bulun.",
+  "Match two unrelated things by shape or colour.": "İlgisiz iki şeyi şekil veya renkle eşleştirin.",
+  "Make something boring look like a film still.": "Sıkıcı bir şeyi film karesi gibi gösterin.",
+  "Give the loneliest object a portrait.": "En yalnız nesnenin portresini çekin.",
+  "Shoot through glass, leaves, a fence or steam.": "Cam, yaprak, çit ya da buharın ardından çekin.",
+  "Find a number that means something to you.": "Sizin için anlamı olan bir sayı bulun.",
+  "Photograph the future as the past imagined it.": "Geçmişin hayal ettiği geleceği fotoğraflayın.",
+  "Look up. Fill the frame mostly with sky.": "Yukarı bakın. Karenin çoğunu gökyüzü yapın.",
+  "Find nature winning against concrete.": "Doğanın betona galip geldiği bir yer bulun.",
+  "Capture movement and stillness together.": "Hareketi ve durgunluğu aynı karede yakalayın.",
+  "Hunt for a perfect circle.": "Kusursuz bir daire avlayın.",
+  "Shoot a junction box as if it were sculpture.": "Bir elektrik kutusunu heykel gibi çekin.",
+  "Find a handmade sign with real character.": "Karakterli, el yapımı bir tabela bulun.",
+  "Tell a tiny story in exactly three photos.": "Tam üç fotoğrafla minik bir hikâye anlatın.",
+  "Find a shape that only exists from above.": "Yalnızca yukarıdan görülen bir şekil bulun.",
+  "Shoot a long shadow from straight above.": "Uzun bir gölgeyi tam tepeden çekin.",
+  "Find the line where two textures meet.": "İki dokunun birleştiği çizgiyi bulun.",
+  "Make a familiar place look like a map.": "Tanıdık bir yeri harita gibi gösterin.",
+  "Look straight down and find symmetry.": "Dimdik aşağı bakıp simetri bulun.",
+  "One colour field, one interruption.": "Tek renkli bir alan, tek bir kesinti.",
+  "Let a path lead the frame.": "Kareyi bir yol yönlendirsin.",
+  "Make something large look like a circuit board.": "Büyük bir şeyi devre kartı gibi gösterin.",
+  "Catch the pattern water makes at an edge.": "Suyun kıyıda çizdiği deseni yakalayın.",
+  "Find a rooftop or field that looks abstract.": "Soyut görünen bir çatı ya da tarla bulun.",
+  "Shoot one subject from low and from high.": "Aynı konuyu alçaktan ve yüksekten çekin.",
+  "Find a grid with one square that disobeys.": "Bir karesi kurala uymayan bir ızgara bulun.",
+};
+const questLine = (text) => (lang === "tr" && QUESTS_TR[text]) || text;
+// Made-up device names in the sample data.
+const DEVICES_TR = { "Sample mirrorless": "Örnek aynasız", "Sample compact": "Örnek kompakt", "Sample phone": "Örnek telefon",
+  "DJI (sample mini)": "DJI (örnek mini)", "DJI (sample air)": "DJI (örnek air)", "DJI (sample FPV)": "DJI (örnek FPV)", "Unknown device": "Bilinmeyen cihaz" };
+const deviceName = (d) => (lang === "tr" && DEVICES_TR[d]) || d;
+
+// Remember the English that came with the page, so it can be switched back and forth.
+const translatable = [];
+{
+  const add = (english, put) => { const key = english.trim().replace(/\s+/g, " "); if (TR[key]) translatable.push({ english, key, put }); };
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let node; (node = walk.nextNode()); ) {
+    if (node.parentElement.closest("script, #changelog .log-list")) continue; // release notes stay in English
+    add(node.nodeValue, ((n) => (v) => (n.nodeValue = v))(node));
+  }
+  for (const el of document.body.querySelectorAll("[title], [placeholder], [aria-label]"))
+    for (const name of ["title", "placeholder", "aria-label"])
+      if (el.hasAttribute(name)) add(el.getAttribute(name), (v) => el.setAttribute(name, v));
+}
+function applyLanguage() {
+  document.documentElement.lang = lang;
+  for (const { english, key, put } of translatable)
+    put(lang === "tr" ? english.match(/^\s*/)[0] + TR[key] + english.match(/\s*$/)[0] : english);
+}
+applyLanguage();
