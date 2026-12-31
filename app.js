@@ -239,7 +239,7 @@ function plot(groups, series, buckets, name, { share, open }) {
 
 // One short line for a graph with nothing to draw.
 function emptyLine(found) {
-  if (found) return L("These photos have no date, so there is nothing to plot.", "Bu fotoğraflarda tarih yok, çizilecek bir şey yok.");
+  if (found) return L("These photos have no date, so there is nothing to plot.", "Bu fotoğraflarda tarih bilgisi olmadığı için grafik çizilemiyor.");
   const names = { "1d": " today", "1w": " in the last 7 days", "1m": " in the last 30 days", "1y": " in the last 12 months", all: "", custom: " in your chosen dates" };
   const adlar = { "1d": "Bugün ", "1w": "Son 7 günde ", "1m": "Son 30 günde ", "1y": "Son 12 ayda ", all: "", custom: "Seçilen tarihlerde " };
   const tur = { all: "", camera: "kamera ", drone: "drone " }[source];
@@ -277,7 +277,7 @@ function drawChart(s, photos, unit, span) {
   const how = touch ? L("Tap a bar, then Open, to zoom in.", "Yakınlaşmak için bir sütuna, sonra Aç'a dokunun.") : L("Click a bar to zoom in.", "Yakınlaşmak için bir sütuna tıklayın.");
   const per = L(unit, { hour: "Saat", day: "Gün", month: "Ay", year: "Yıl" }[unit]);
   const note = [L(`Photos per ${per}.`, `${per} başına fotoğraf.`),
-    series.length > 1 ? L(`Split by ${what}.`, `Ayrım: ${what}.`) : "",
+    series.length > 1 ? L(`Split by ${what}.`, `Renkler: ${what}.`) : "",
     skipsEmpty(unit) ? L("Days without photos are left out.", "Fotoğrafsız günler gösterilmez.") : "",
     unit === "hour" ? "" : how].filter(Boolean).join(" ");
 
@@ -480,7 +480,7 @@ function render() {
   const listed = counts(all.map((p) => p.device)), several = listed.length > 1;
   $("devices").innerHTML = ["camera", "drone"].map((type) => {
     const group = listed.filter(([d]) => typeOf({ device: d }) === type);
-    return group.length ? `<p class="muted small">${type === "camera" ? L("Cameras", "Kameralar") : L("Drones", "Dronelar")}</p>` + group.map(([d, n]) =>
+    return group.length ? `<p class="muted small">${type === "camera" ? L("Cameras", "Kameralar") : L("Drones", "Drone'lar")}</p>` + group.map(([d, n]) =>
       `<div class="row device"><label>${several ? `<input type="checkbox" data-pick="${esc(d)}" ${off.has(d) ? "" : "checked"}>` : ""}
        <span>${esc(deviceName(d))} <span class="muted">(${n})</span></span></label>
        <button data-device="${esc(d)}">${L(type, type === "camera" ? "kamera" : "drone")}</button></div>`).join("") : "";
@@ -624,8 +624,8 @@ function renderQuests() {
 function showQuest() {
   const current = data.current?.[kind];
   quest = current?.text || null;
-  $("questText").textContent = !current ? L("Roll for a small reason to go outside.", "Dışarı çıkmak için küçük bir bahane çekin.")
-    : current.done ? L("Nice one. Roll again whenever you like.", "Güzel. İstediğiniz zaman yeniden çekin.") : questLine(current.text);
+  $("questText").textContent = !current ? L("Roll for a small reason to go outside.", "Dışarı çıkmak için küçük bir bahane alın.")
+    : current.done ? L("Nice one. Roll again whenever you like.", "Güzel. İstediğiniz zaman yeni görev alın.") : questLine(current.text);
   $("questHint").textContent = kind === "drone" ? L("Fly only where legal and safe.", "Yalnızca yasal ve güvenli yerlerde uçurun.") : L("No rush. Any day counts.", "Acele yok. Her gün olur.");
   $("done").disabled = !current || current.done;
 }
@@ -732,7 +732,12 @@ $("restore").onchange = async (e) => {
     for (const q of inData.done || []) if (!seen.has(q.text + q.date)) data.done.push({ text: String(q.text), date: String(q.date) });
     for (const text of Array.isArray(inData.pages) ? inData.pages : [inData.notes])
       if (typeof text === "string" && text && !data.pages.includes(text)) data.pages = [...data.pages.filter(Boolean), text];
-    if (!data.place && Number.isFinite(inData.place?.lat) && Number.isFinite(inData.place?.lon)) data.place = { name: String(inData.place.name), lat: inData.place.lat, lon: inData.place.lon };
+    if (!data.place && Number.isFinite(inData.place?.lat) && Number.isFinite(inData.place?.lon)) {
+      const { name, names, country, lat, lon } = inData.place;
+      data.place = { name: String(name), lat, lon };
+      if (names) data.place.names = { en: String(names.en), tr: String(names.tr) };
+      if (/^[A-Z]{2}$/.test(country)) data.place.country = country;
+    }
     data.themes = mergeThemes(data.themes, inData.themes);
     demo = null;
     if (save()) $("status").textContent = L("Backup restored.", "Yedek geri yüklendi.");

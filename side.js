@@ -105,15 +105,15 @@ function showWeather() {
   const evening = sunset - 3600;
   const report = (label, time, sun) => `<p class="light"><span class="muted small">${label} ${at(time)}</span><br>${lightAt(time + 1800, sun === "sunset")}</p>`;
   const tonight = now < sunset ? report(now < evening ? L("Golden hour today,", "Bugün altın saat:") : L("Golden hour now, since", "Altın saat başladı:"), evening, "sunset") : "";
-  $("weather").innerHTML = `<p><strong>${esc(data.place.name === "Your location" ? L("Your location", "Konumunuz") : data.place.name)}</strong> · ${Math.round(c.temperature_2m)}°C</p>` +
+  $("weather").innerHTML = `<p><strong>${esc(placeName(data.place))}</strong> · ${Math.round(c.temperature_2m)}°C</p>` +
     (new Date().toLocaleString("en-GB", { timeZone: forecast.timezone }) !== new Date().toLocaleString("en-GB")
-      ? `<p class="muted small">${L(`Times below are local to ${esc(data.place.name.split(",")[0])}.`, `Aşağıdaki saatler ${esc(data.place.name.split(",")[0])} yerel saatidir.`)}</p>` : "") +
+      ? `<p class="muted small">${L(`Times below are local to ${esc(placeName(data.place, false).split(",")[0])}.`, `Aşağıdaki saatler ${esc(placeName(data.place, false).split(",")[0])} yerel saatidir.`)}</p>` : "") +
     tonight + report(L("Tomorrow morning,", "Yarın sabah"), forecast.daily.sunrise[1], "sunrise") +
     row(L("Sky", "Gökyüzü"), `${SKY(c.weather_code)} (${c.cloud_cover}%)`) +
     row(L("Precipitation", "Yağış"), `${c.precipitation} mm`) +
     (c.visibility != null ? row(L("Visibility", "Görüş"), `${Math.round(c.visibility / 1000)} km`) : "") +
     row(L("Wind / gusts", "Rüzgâr / hamle"), `${Math.round(c.wind_speed_10m)} / ${Math.round(c.wind_gusts_10m)} ${L("km/h", "km/sa")}`) +
-    row(L("Sunrise / sunset", "Doğuş / batış"), `${at(rise)} / ${at(sunset)}`);
+    row(L("Sunrise / sunset", "Gün doğumu / batımı"), `${at(rise)} / ${at(sunset)}`);
 }
 
 let weatherRequest = 0;
@@ -143,15 +143,28 @@ function setPlace(place) {
 }
 
 // OpenStreetMap knows cities by their names in many languages, so "İzmir", "Londra" and "London"
-// all work. Open-Meteo is the second try.
+// all work. It sends back both the English and Turkish names, and they are kept so that switching
+// language needs no new search. Open-Meteo is the second try.
 async function findCity(text) {
   const q = encodeURIComponent(text);
   try {
-    const [hit] = await getJSON(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&featureType=settlement&addressdetails=1&accept-language=${lang}&q=${q}`);
-    if (hit) return { name: [hit.name || text, hit.address?.country].filter(Boolean).join(", "), lat: +hit.lat, lon: +hit.lon };
+    const [hit] = await getJSON(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&featureType=settlement&addressdetails=1&namedetails=1&accept-language=${lang}&q=${q}`);
+    if (hit) {
+      const n = hit.namedetails || {}, local = n.name || hit.name || text;
+      return { name: hit.name || local, names: { en: n["name:en"] || local, tr: n["name:tr"] || local },
+        country: hit.address?.country_code?.toUpperCase(), lat: +hit.lat, lon: +hit.lon };
+    }
   } catch {}
   const found = (await getJSON(`https://geocoding-api.open-meteo.com/v1/search?count=1&language=${lang}&name=${q}`)).results?.[0];
-  return found && { name: [found.name, found.country].filter(Boolean).join(", "), lat: found.latitude, lon: found.longitude };
+  return found && { name: found.name, country: found.country_code, lat: found.latitude, lon: found.longitude };
+}
+// "Kopenhag, Danimarka" or "Copenhagen, Denmark". The browser knows country names itself.
+function placeName(place, withCountry = true) {
+  if (place.name === "Your location") return L("Your location", "Konumunuz");
+  const city = place.names?.[lang] || place.name;
+  let country = "";
+  if (withCountry && place.country) try { country = new Intl.DisplayNames([lang], { type: "region" }).of(place.country); } catch {}
+  return [city, country].filter(Boolean).join(", ");
 }
 $("placeForm").onsubmit = async (e) => {
   e.preventDefault();

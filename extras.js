@@ -20,9 +20,9 @@ function ideas() {
     return c.length > 1 ? { top: c[0][0], other: c[1][0], share: Math.round((100 * c[0][1]) / total) } : null;
   };
   const focal = habit(camera.map((p) => p.focal));
-  if (focal) out.push(L(`${focal.share}% of your camera shots ${when} were at ${focal.top} mm. Fancy a walk at ${focal.other} mm?`, `${zaman} kamera karelerinizin %${focal.share} kadarı ${focal.top} mm idi. ${focal.other} mm ile bir yürüyüşe ne dersiniz?`));
+  if (focal) out.push(L(`${focal.share}% of your camera shots ${when} were at ${focal.top} mm. Fancy a walk at ${focal.other} mm?`, `${zaman} kamera karelerinizde en sık odak uzaklığı ${focal.top} mm (%${focal.share}). ${focal.other} mm ile bir yürüyüşe ne dersiniz?`));
   const aperture = habit(camera.map((p) => p.aperture));
-  if (aperture) out.push(L(`f/${aperture.top} led your camera shots ${when} (${aperture.share}%). Try a few frames at f/${aperture.other}.`, `${zaman} kamera karelerinde f/${aperture.top} öndeydi (%${aperture.share}). Birkaç kare de f/${aperture.other} ile deneyin.`));
+  if (aperture) out.push(L(`f/${aperture.top} led your camera shots ${when} (${aperture.share}%). Try a few frames at f/${aperture.other}.`, `${zaman} kamera karelerinizde en sık diyafram f/${aperture.top} (%${aperture.share}). Birkaç kare de f/${aperture.other} ile deneyin.`));
   const block = habit(set.map((p) => (p.hour == null ? null : Math.floor(p.hour / 3) * 3)));
   if (block) out.push(L(`You often shoot around ${String(block.top + 1).padStart(2, "0")}:00. How about ${block.top >= 12 ? "a morning" : "an evening"} walk?`, `Sık sık saat ${String(block.top + 1).padStart(2, "0")}:00 civarında çekiyorsunuz. Bir de ${block.top >= 12 ? "sabah" : "akşam"} yürüyüşüne ne dersiniz?`));
   return out;

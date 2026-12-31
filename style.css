@@ -187,7 +187,7 @@ p.light { margin: 8px 0; line-height: 1.35; }
 #bar .spacer { flex: 1; }
 #bar #version { margin: 0; }
 #bar .toggle { color: var(--muted); }
-#bar .toggle[aria-pressed="true"] { color: var(--ink); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
+#bar .toggle[aria-pressed="true"], #showLegend[aria-pressed="true"] { color: var(--ink); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); }
 .layout main { padding-bottom: 16px; }
 .side.left .card { margin: 8px 0; }
 #menu, #shade { display: none; }
