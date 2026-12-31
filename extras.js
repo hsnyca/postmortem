@@ -248,3 +248,13 @@ $("eraseGo").onclick = () => {
   renderQuests();
   window.onReset?.();
 };
+
+// ---------- windows dissolve like everything else ----------
+for (const dialog of document.querySelectorAll("dialog")) {
+  const show = dialog.showModal.bind(dialog), hide = dialog.close.bind(dialog);
+  dialog.showModal = () => blend(() => { show(); const list = dialog.querySelector(".log-list"); if (list) list.scrollTop = 0; });
+  dialog.close = () => blend(hide);
+  dialog.addEventListener("cancel", (e) => { e.preventDefault(); dialog.close(); }); // the Esc key
+  for (const form of dialog.querySelectorAll('form[method="dialog"]'))
+    form.addEventListener("submit", (e) => { e.preventDefault(); dialog.close(); });
+}

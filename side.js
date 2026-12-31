@@ -15,15 +15,16 @@ setMotion(motion);
 // ---------- one smooth dissolve ----------
 // The browser blends the old picture of the page into the new one, so whatever stays the same
 // does not flicker. Where it cannot, or animation is off, the change is simply instant.
-let waiting = null; // changes made by the same tap share one blend
+let waiting = null, applying = false; // changes made by the same tap share one blend
 function blend(change) {
-  if (!motion || !document.startViewTransition) return change();
+  if (applying || !motion || !document.startViewTransition) return change();
   if (waiting) { waiting.push(change); return; }
   waiting = [change];
   const transition = document.startViewTransition(() => {
     const changes = waiting;
     waiting = null;
-    changes.forEach((c) => c());
+    applying = true;
+    try { changes.forEach((c) => c()); } finally { applying = false; }
   });
   transition.ready.catch(() => {}); // a quicker second tap skips the first blend
 }

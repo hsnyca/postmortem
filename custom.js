@@ -115,7 +115,9 @@ $("deleteTheme").onclick = () => {
   data.themes = data.themes.filter((x) => x !== t);
   save(); applyTheme("turquoise"); render();
 };
-["cAccent", "cBg", "cCard"].forEach((id) => ($(id).oninput = preview));
+// A browser putting back form values after a slow load can fire "input" with the pickers still at
+// their default black, so only listen while the editor is open.
+["cAccent", "cBg", "cCard"].forEach((id) => ($(id).oninput = () => { if ($("themeDialog").open) preview(); }));
 $("cancelTheme").onclick = () => $("themeDialog").close();
 $("themeDialog").onclose = () => { paint(custom()); render(); };
 $("themeForm").onsubmit = (e) => {

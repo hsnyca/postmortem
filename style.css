@@ -320,12 +320,6 @@ p.light { margin: 8px 0; line-height: 1.35; }
   button { transition: background-color .25s, border-color .25s, color .25s; }
 }
 @keyframes appear { from { opacity: 0; } }
-/* pop-ups fade both in and out */
-@media (prefers-reduced-motion: no-preference) {
-  dialog, dialog::backdrop { transition: opacity .3s ease, overlay .3s allow-discrete, display .3s allow-discrete; }
-  dialog:not([open]), dialog:not([open])::backdrop { opacity: 0; }
-  @starting-style { dialog[open], dialog[open]::backdrop { opacity: 0; } }
-}
 
 /* ---------- the graph card is only as tall as what it shows ---------- */
 /* phones: long device names stay on one line */
