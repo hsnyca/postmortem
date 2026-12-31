@@ -14,7 +14,7 @@ const TR = {
   "Map data © OpenStreetMap contributors. A listing does not mean drones are allowed.": "Harita verisi © OpenStreetMap katkıcıları. Listede olması drone uçurmanın serbest olduğu anlamına gelmez.",
   "What your camera says you did. Photos are read on this device and never uploaded.": "Kameranız neler yaptığınızı anlatıyor. Fotoğraflar bu cihazda okunur, hiçbir yere yüklenmez.",
   "Add photos": "Fotoğraf ekle", "Drop originals here. JPEG works best; RAW support varies.": "Orijinalleri buraya bırakın. En iyisi JPEG; RAW desteği değişir.",
-  "Choose photos": "Fotoğraf seç", "No photos yet.": "Henüz fotoğraf yok.", "Look around with sample data": "Örnek verilerle göz atın",
+  "Choose photos": "Fotoğraf seç", "OK": "Tamam", "No photos yet.": "Henüz fotoğraf yok.", "Look around with sample data": "Örnek verilerle göz atın",
   "Sample data (": "Örnek veri (", "), not saved.": "), kaydedilmez.", "Try another": "Başka dene", "Exit": "Çık",
   "Your history lives only in this browser. Save a copy?": "Geçmişiniz yalnızca bu tarayıcıda duruyor. Bir kopya kaydedilsin mi?",
   "Back up": "Yedekle", "Later": "Sonra", "All": "Tümü", "Camera": "Kamera", "Drone": "Drone", "Time period": "Zaman aralığı",
@@ -50,6 +50,7 @@ const TR = {
   "Custom theme": "Özel tema", "Your theme": "Temanız", "Name": "Ad", "Accent": "Vurgu", "Background": "Arka plan", "Panels": "Paneller", "Save": "Kaydet", "Cancel": "Vazgeç",
   "Changelog": "Sürüm notları",
   // release notes
+  "Reads more RAW files, including Fujifilm RAF. Messages can be dismissed.": "Fujifilm RAF dahil daha çok RAW dosyası okunuyor. İletiler kapatılabiliyor.",
   "Release notes and city names follow the language.": "Sürüm notları ve şehir adları seçilen dile uyuyor.",
   "Turkish language, animation switch, city names in any language.": "Türkçe dil desteği, animasyon düğmesi, her dilde şehir adı.",
   "Graph box fits its content; smoother scrolling on phones.": "Grafik kutusu içeriğine göre boyutlanıyor; telefonda daha akıcı kaydırma.",

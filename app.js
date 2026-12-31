@@ -61,22 +61,98 @@ function toRecord(t) {
   return useful ? rec : null;
 }
 
+// ---------- our own reader, for RAW files the library cannot manage ----------
+const TAGS = { 0x10f: "Make", 0x110: "Model", 0x112: "Orientation", 0x829a: "ExposureTime", 0x829d: "FNumber", 0x8827: "ISO",
+  0x9003: "DateTimeOriginal", 0x9004: "CreateDate", 0x920a: "FocalLength", 0xa002: "ExifImageWidth", 0xa003: "ExifImageHeight" };
+const bytes = async (blob, at, n) => new DataView(await blob.slice(at, at + n).arrayBuffer());
+const textOf = (view) => new TextDecoder("latin1").decode(view);
+
+// Reads the camera tags of a TIFF block starting at "base". DNG, ARW, NEF, CR2 and EXIF are all built this way.
+async function readTiff(blob, base, out = {}) {
+  const head = await bytes(blob, base, 8);
+  if (head.byteLength < 8) return out;
+  const le = head.getUint16(0) === 0x4949;
+  if (!le && head.getUint16(0) !== 0x4d4d) return out;
+  const seen = new Set();
+  async function folder(at) {
+    if (!at || seen.has(at) || seen.size > 12) return;
+    seen.add(at);
+    const top = await bytes(blob, base + at, 2);
+    if (top.byteLength < 2) return;
+    const list = await bytes(blob, base + at + 2, top.getUint16(0, le) * 12);
+    const inside = [];
+    let width, height, main = false;
+    for (let p = 0; p + 12 <= list.byteLength; p += 12) {
+      const tag = list.getUint16(p, le), type = list.getUint16(p + 2, le), count = list.getUint32(p + 4, le);
+      const size = ({ 3: 2, 4: 4, 5: 8, 10: 8, 13: 4 }[type] || 1) * count;
+      if (size > 200000) continue;
+      const data = size <= 4 ? new DataView(list.buffer, p + 8, 4) : await bytes(blob, base + list.getUint32(p + 8, le), size);
+      if (data.byteLength < Math.min(size, 4)) continue;
+      const number = (i = 0) => (type === 3 ? data.getUint16(i * 2, le) : type === 5 ? data.getUint32(0, le) / data.getUint32(4, le) : data.getUint32(i * 4, le));
+      if (tag === 0x8769) inside.push(number()); // the camera settings folder
+      else if (tag === 0x14a) for (let i = 0; i < Math.min(count, 8); i++) inside.push(number(i)); // the full-size picture
+      else if (tag === 0xfe) main = number() === 0;
+      else if (tag === 0x100) width = number();
+      else if (tag === 0x101) height = number();
+      else if (tag === 0x2bc) { // drones write their height in here
+        const found = /RelativeAltitude(?:="|>)([+-]?[0-9.]+)/.exec(textOf(data));
+        if (found) out.RelativeAltitude = +found[1];
+      } else if (TAGS[tag]) out[TAGS[tag]] ??= type === 2 ? textOf(data).slice(0, count).split("\0")[0].trim() : number();
+    }
+    if (main && width && height) { out.ImageWidth = width; out.ImageHeight = height; }
+    for (const next of inside) await folder(next);
+  }
+  await folder(head.getUint32(4, le));
+  return out;
+}
+
+async function readRaw(blob) {
+  const start = await bytes(blob, 0, 262144), text = textOf(start);
+  if (text.startsWith("II") || text.startsWith("MM")) return readTiff(blob, 0);
+  const out = {};
+  // JPEG keeps the same block after an "Exif" marker; Canon's CR3 keeps it in two boxes.
+  const exif = text.indexOf("Exif\0\0");
+  if (exif > 0) await readTiff(blob, exif + 6, out);
+  for (const box of ["CMT1", "CMT2"]) {
+    const at = text.indexOf(box);
+    if (at > 0) await readTiff(blob, at + 4, out);
+  }
+  return out;
+}
+
+// A Fujifilm RAF carries a full JPEG inside, with all the camera settings.
+async function pictureIn(file) {
+  const head = await bytes(file, 0, 96);
+  if (head.byteLength < 96 || !textOf(head).startsWith("FUJIFILMCCD-RAW")) return file;
+  return file.slice(head.getUint32(84), head.getUint32(84) + head.getUint32(88), "image/jpeg");
+}
+
+async function recordFrom(source) {
+  try {
+    const tags = await exifr.parse(source, { xmp: true, reviveValues: false });
+    const rec = tags && toRecord(tags);
+    if (rec) return rec;
+  } catch {}
+  return toRecord(await readRaw(source));
+}
+
 async function addFiles(list) {
   if (!window.exifr) { $("status").textContent = L("The photo reader did not load. Check your connection and refresh.", "Fotoğraf okuyucu yüklenemedi. Bağlantınızı kontrol edip sayfayı yenileyin."); return; }
   if (demo) demo = null;
   let added = 0, repeat = 0, updated = 0, unread = 0;
+  const failed = [];
   const files = [...list];
   for (const [i, file] of files.entries()) {
     $("status").textContent = L(`Reading ${i + 1} of ${files.length}…`, `Okunuyor: ${i + 1} / ${files.length}…`);
     try {
-      const tags = await exifr.parse(file, { xmp: true, reviveValues: false });
-      const rec = tags && toRecord(tags);
-      if (!rec) { unread++; continue; }
+      const picture = await pictureIn(file);
+      const rec = await recordFrom(picture);
+      if (!rec) { unread++; failed.push(file.name); continue; }
       const id = [file.name, file.size, rec.date, rec.device].join("|");
       // Some files carry no dimensions; the browser can measure those itself.
       if (!rec.orient && window.createImageBitmap) {
         try {
-          const image = await createImageBitmap(file);
+          const image = await createImageBitmap(picture);
           rec.orient = orientation({ ImageWidth: image.width, ImageHeight: image.height });
           image.close();
         } catch {}
@@ -85,12 +161,13 @@ async function addFiles(list) {
       // Adding a photo again fills in details that older versions did not save.
       if (!old) added++; else if (JSON.stringify(old) !== JSON.stringify(rec)) updated++; else repeat++;
       data.photos[id] = rec;
-    } catch { unread++; }
+    } catch { unread++; failed.push(file.name); }
   }
   const parts = [L(`Added ${added}`, `${added} eklendi`)];
   if (updated) parts.push(L(`${updated} updated`, `${updated} güncellendi`));
   if (repeat) parts.push(L(`${repeat} already counted`, `${repeat} zaten sayılmış`));
-  if (unread) parts.push(L(`${unread} had no readable settings`, `${unread} dosyada okunabilir ayar yok`));
+  const names = failed.slice(0, 3).join(", ") + (failed.length > 3 ? "…" : "");
+  if (unread) parts.push(L(`${unread} had no readable settings (${names})`, `${unread} dosyada okunabilir ayar yok (${names})`));
   $("status").textContent = parts.join(" · ");
   save();
   render();
@@ -793,3 +870,5 @@ addEventListener("resize", () => {
 });
 render();
 renderQuests();
+
+$("statusClose").onclick = () => { $("status").textContent = ""; };
