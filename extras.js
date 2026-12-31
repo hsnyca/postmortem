@@ -122,7 +122,8 @@ remindBackup();
 
 // ---------- which changes dissolve ----------
 // Only changes the person asked for; timers and resizing stay silent.
-const asTapped = (draw) => (...args) => (window.event ? blend(() => draw(...args)) : draw(...args));
+const tapped = () => ["click", "change", "submit", "keydown"].includes(window.event?.type);
+const asTapped = (draw) => (...args) => (tapped() ? blend(() => draw(...args)) : draw(...args));
 render = asTapped(render);
 renderRange = asTapped(renderRange);
 renderQuests = asTapped(renderQuests);

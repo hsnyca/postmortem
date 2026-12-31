@@ -327,19 +327,17 @@ p.light { margin: 8px 0; line-height: 1.35; }
   @starting-style { dialog[open], dialog[open]::backdrop { opacity: 0; } }
 }
 
-/* ---------- keep things in place while values change ---------- */
-#chart { min-height: 250px; }
-#top:not(:empty) { min-height: 160px; }
-#chartNote { min-height: 1.55em; }
-@media (max-width: 759px) { #chartNote { min-height: 4.65em; } #chart { min-height: 272px; } }
-/* phones: long device names stay on one line, and the graph block reserves room for a wrapped key */
+/* ---------- the graph card is only as tall as what it shows ---------- */
+/* phones: long device names stay on one line */
 @media (max-width: 759px) {
   #top .bar > span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #chart { min-height: 302px; }
-  #top:not(:empty) { min-height: 206px; }
+  /* title and Count/Share share one line; the zoom trail goes underneath */
+  .chart-head { gap: 6px 8px; }
+  .chart-head h2 { flex: 1; min-width: 0; font-size: 1.1rem; }
+  .chart-head .over { display: none; }
+  #measure button { padding: 3px 8px; }
+  #trail { order: 3; flex-basis: 100%; }
 }
-@media (max-width: 759px) { .chart-head h2 { flex-basis: 100%; } }
-
 /* nothing to draw: title and one line */
 .card.blank #measure, .card.blank #chartNote, .card.blank #top { display: none; }
 .card.blank #chart { min-height: 0; }

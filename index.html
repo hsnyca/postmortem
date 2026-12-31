@@ -5,7 +5,7 @@
   <meta name="color-scheme" content="light dark">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Photo Postmortem</title>
-  <link rel="stylesheet" href="style.css?v=4.4.0">
+  <link rel="stylesheet" href="style.css?v=4.5.0">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
@@ -153,7 +153,7 @@
       <button id="showIdeas" class="toggle" aria-pressed="true">Ideas</button>
       <button id="showMemories" class="toggle" aria-pressed="true">Memories</button>
       <button id="showLegend" class="toggle" aria-pressed="false">Legend</button>
-      <button id="version">v4.4.0</button>
+      <button id="version">v4.5.0</button>
     </footer>
   <button id="menu" aria-label="Open options" aria-expanded="false" aria-controls="bar">☰</button>
   <div id="shade" hidden></div>
@@ -206,6 +206,7 @@
   <dialog id="changelog">
     <h2>Changelog</h2>
     <div class="log-list">
+    <p><strong>v4.5.0</strong> Graph box fits its content; smoother scrolling on phones.</p>
     <p><strong>v4.4.0</strong> Softer transitions everywhere, tidier empty graph.</p>
     <p><strong>v4.3.0</strong> Calmer, smoother transitions.</p>
     <p><strong>v4.2.0</strong> Gentle animations, tidier graph header.</p>
@@ -249,11 +250,11 @@
   </dialog>
 
   <script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/full.umd.js"></script>
-  <script src="config.js?v=4.4.0"></script>
-  <script src="app.js?v=4.4.0"></script>
-  <script src="side.js?v=4.4.0"></script>
-  <script src="custom.js?v=4.4.0"></script>
-  <script src="extras.js?v=4.4.0"></script>
+  <script src="config.js?v=4.5.0"></script>
+  <script src="app.js?v=4.5.0"></script>
+  <script src="side.js?v=4.5.0"></script>
+  <script src="custom.js?v=4.5.0"></script>
+  <script src="extras.js?v=4.5.0"></script>
   <script>
     if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js");
   </script>

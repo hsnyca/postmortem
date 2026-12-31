@@ -266,11 +266,11 @@ function drawChart(s, photos, unit, span) {
     if (!span.from && unit === "month") first = Math.min(first, last - 5);
     buckets = Array.from({ length: last - first + 1 }, (_, i) => first + i);
   }
-  const title = s ? `${s.name} over time` : "Shooting activity";
+  const title = s ? `${s.name}<span class="over"> over time</span>` : "Shooting activity";
   const how = matchMedia("(pointer: coarse)").matches ? "Tap a bar, then Open, to zoom in." : "Click a bar to zoom in.";
   const note = `Photos per ${unit}.${series.length > 1 ? ` Split by ${what}.` : ""}${skipsEmpty(unit) ? " Days without photos are left out." : ""}${unit === "hour" ? "" : ` ${how}`}`;
 
-  $("chartTitle").textContent = title;
+  $("chartTitle").innerHTML = title;
   $("chartNote").textContent = groups.size ? note : "";
   $("chart").innerHTML = groups.size
     ? plot(groups, series, buckets, UNITS[unit].label, { share: prefs.measure === "share", open: unit !== "hour" })
@@ -751,6 +751,12 @@ function celebrate() {
   }
 }
 
-addEventListener("resize", render);
+// Phones fire "resize" while scrolling, as the address bar hides. Only a new width needs a redraw.
+let drawnWidth = innerWidth;
+addEventListener("resize", () => {
+  if (innerWidth === drawnWidth) return;
+  drawnWidth = innerWidth;
+  render();
+});
 render();
 renderQuests();
