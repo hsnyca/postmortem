@@ -98,7 +98,7 @@ render();
 const welcome = () => { $("welcome").showModal(); };
 $("showWelcome").onclick = () => { $("legend").close(); welcome(); };
 $("welcome").addEventListener("close", () => { try { localStorage.setItem(KEY + ".welcomed", "1"); } catch {} });
-try { if (!localStorage.getItem(KEY + ".welcomed") && !Object.keys(data.photos).length) welcome(); } catch {}
+ready.then(() => { try { if (!localStorage.getItem(KEY + ".welcomed") && !Object.keys(data.photos).length) welcome(); } catch {} });
 
 // ---------- backup reminder ----------
 function backupState(change) {
@@ -241,7 +241,7 @@ $("eraseGo").onclick = () => {
   if (ticked("themes")) data.themes = [];
   if (ticked("place")) data.place = null;
   if (ticked("photos")) { demo = null; selected = null; trail = []; off.clear(); }
-  save();
+  if (photos.length) savePhotos(); else save();
   $("status").textContent = "";
   $("eraseDialog").close();
   render();

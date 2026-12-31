@@ -42,7 +42,7 @@ const TR = {
   "Graph": "Grafik", "Bar height is the number of photos. Share makes every bar full height, to compare the mix between periods. With more than five values, the four most used are shown and the rest become “Other”.": "Sütun yüksekliği fotoğraf sayısıdır. Oran, dönemler arasındaki dağılımı karşılaştırmak için her sütunu tam boy yapar. Beşten fazla değer varsa en çok kullanılan dördü gösterilir, kalanı “Diğer” olur.",
   "Zooming in": "Yakınlaştırma", "Open a year to see its months, a month for its days, a day for its hours. Click a bar, or tap it and then Open. The whole page follows; use the trail beside the graph title to go back.": "Aylarını görmek için bir yılı, günlerini görmek için bir ayı, saatlerini görmek için bir günü açın. Sütuna tıklayın ya da dokunup Aç'ı seçin. Tüm sayfa buna uyar; geri dönmek için grafik başlığının yanındaki izi kullanın.",
   "Month or year": "Ay mı yıl mı", "Long histories switch to years: beyond three years, or sooner on a narrow screen.": "Uzun geçmişler yıllara geçer: üç yıldan sonra, dar ekranda daha erken.",
-  "Focal length": "Odak uzaklığı", "The lens value recorded in the file, not the 35 mm equivalent.": "Dosyaya kaydedilen lens değeri; 35 mm eşdeğeri değil.",
+  "Focal length": "Odak uzaklığı", "The lens value recorded in the file. If the file also gives a 35 mm equivalent that differs, it follows after ≈.": "Dosyaya kaydedilen lens değeri. Dosyada bundan farklı bir 35 mm eşdeğeri de varsa ≈ işaretinden sonra gösterilir.",
   "Time": "Saat", "The capturing device’s clock, with no time zone conversion. Photos are counted by the hour.": "Çeken cihazın saati; saat dilimi dönüşümü yapılmaz. Fotoğraflar saat saat sayılır.",
   "Altitude": "İrtifa", "Height relative to the take-off point as the drone recorded it, not above the ground below.": "Drone'un kaydettiği, kalkış noktasına göre yükseklik; altındaki zemine göre değil.",
   "Golden hour": "Altın saat", "Estimated as the hour before sunset, not calculated from sun angle. The morning report covers the hour after sunrise.": "Güneş açısından hesaplanmaz; gün batımından önceki saat olarak alınır. Sabah bilgisi gün doğumundan sonraki saati kapsar.",
@@ -55,6 +55,7 @@ const TR = {
   "Custom theme": "Özel tema", "Your theme": "Temanız", "Name": "Ad", "Accent": "Vurgu", "Background": "Arka plan", "Panels": "Paneller", "Save": "Kaydet", "Cancel": "Vazgeç",
   "Changelog": "Sürüm notları",
   // release notes
+  "Room for far more photos. 35 mm equivalent shown where it differs.": "Çok daha fazla fotoğrafa yer. Farklıysa 35 mm eşdeğeri gösteriliyor.",
   "Choose what to erase. RAW+JPEG pairs count once, tidier camera names.": "Neyin silineceğini seçin. RAW+JPEG çiftleri bir kez sayılıyor, kamera adları daha düzgün.",
   "Reads more RAW files, including Fujifilm RAF. Messages can be dismissed.": "Fujifilm RAF dahil daha çok RAW dosyası okunuyor. İletiler kapatılabiliyor.",
   "Release notes and city names follow the language.": "Sürüm notları ve şehir adları seçilen dile uyuyor.",

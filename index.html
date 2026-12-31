@@ -5,7 +5,7 @@
   <meta name="color-scheme" content="light dark">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Photo Postmortem</title>
-  <link rel="stylesheet" href="style.css?v=5.3.0">
+  <link rel="stylesheet" href="style.css?v=5.4.0">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icon-192.png">
   <link rel="apple-touch-icon" href="icon-192.png">
@@ -155,7 +155,7 @@
       <button id="motion" class="toggle" aria-pressed="true">Animation</button>
       <button id="showLegend" aria-pressed="false">Legend</button>
       <button id="language">Türkçe</button>
-      <button id="version">v5.3.0</button>
+      <button id="version">v5.4.0</button>
     </footer>
   <button id="menu" aria-label="Open options" aria-expanded="false" aria-controls="bar">☰</button>
   <div id="shade" hidden></div>
@@ -178,7 +178,7 @@
       <dt>Graph</dt><dd>Bar height is the number of photos. Share makes every bar full height, to compare the mix between periods. With more than five values, the four most used are shown and the rest become “Other”.</dd>
       <dt>Zooming in</dt><dd>Open a year to see its months, a month for its days, a day for its hours. Click a bar, or tap it and then Open. The whole page follows; use the trail beside the graph title to go back.</dd>
       <dt>Month or year</dt><dd>Long histories switch to years: beyond three years, or sooner on a narrow screen.</dd>
-      <dt>Focal length</dt><dd>The lens value recorded in the file, not the 35 mm equivalent.</dd>
+      <dt>Focal length</dt><dd>The lens value recorded in the file. If the file also gives a 35 mm equivalent that differs, it follows after ≈.</dd>
       <dt>Time</dt><dd>The capturing device’s clock, with no time zone conversion. Photos are counted by the hour.</dd>
       <dt>Altitude</dt><dd>Height relative to the take-off point as the drone recorded it, not above the ground below.</dd>
       <dt>Golden hour</dt><dd>Estimated as the hour before sunset, not calculated from sun angle. The morning report covers the hour after sunrise.</dd>
@@ -234,6 +234,7 @@
   <dialog id="changelog">
     <h2>Changelog</h2>
     <div class="log-list">
+    <p><strong>v5.4.0</strong> Room for far more photos. 35 mm equivalent shown where it differs.</p>
     <p><strong>v5.3.0</strong> Choose what to erase. RAW+JPEG pairs count once, tidier camera names.</p>
     <p><strong>v5.2.0</strong> Reads more RAW files, including Fujifilm RAF. Messages can be dismissed.</p>
     <p><strong>v5.1.0</strong> Release notes and city names follow the language.</p>
@@ -282,12 +283,12 @@
   </dialog>
 
   <script src="https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/full.umd.js"></script>
-  <script src="config.js?v=5.3.0"></script>
-  <script src="lang.js?v=5.3.0"></script>
-  <script src="app.js?v=5.3.0"></script>
-  <script src="side.js?v=5.3.0"></script>
-  <script src="custom.js?v=5.3.0"></script>
-  <script src="extras.js?v=5.3.0"></script>
+  <script src="config.js?v=5.4.0"></script>
+  <script src="lang.js?v=5.4.0"></script>
+  <script src="app.js?v=5.4.0"></script>
+  <script src="side.js?v=5.4.0"></script>
+  <script src="custom.js?v=5.4.0"></script>
+  <script src="extras.js?v=5.4.0"></script>
   <script>
     if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js");
   </script>

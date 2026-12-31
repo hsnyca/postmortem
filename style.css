@@ -364,3 +364,8 @@ html.still *, html.still *::before, html.still *::after, html.still dialog::back
 #eraseDialog input[type="checkbox"] { flex: none; width: 17px; height: 17px; margin: 0; padding: 0; accent-color: var(--accent); }
 #eraseDialog .calendar { box-sizing: border-box; width: min(280px, 100%); }
 @media (max-width: 759px) { #eraseDialog .sub { margin-left: 0; } #eraseDialog .calendar { padding: 8px; } }
+
+/* 35 mm equivalent */
+.eq { color: var(--muted); font-size: .8rem; font-weight: 400; }
+.tile .eq { display: block; }
+@media (max-width: 759px) { #top .eq { display: block; } }

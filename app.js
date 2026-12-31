@@ -7,9 +7,33 @@ let data = blank();
 try { data = { ...blank(), ...JSON.parse(localStorage.getItem(KEY)) }; } catch {}
 let demo = null; // sample data lives only in memory
 
+// Notes, quests and settings are small and stay in localStorage. Photo records go in IndexedDB,
+// the browser's larger store, so a long history fits. Without it they stay in localStorage.
+let inDatabase = false, databaseBroken = false;
+function database(value) { // reads the photos, or writes them when a value is given
+  return new Promise((done, fail) => {
+    const open = indexedDB.open("postmortem", 1);
+    open.onupgradeneeded = () => open.result.createObjectStore("kv");
+    open.onerror = () => fail(open.error);
+    open.onsuccess = () => {
+      const tx = open.result.transaction("kv", value ? "readwrite" : "readonly");
+      const request = value ? tx.objectStore("kv").put(value, "photos") : tx.objectStore("kv").get("photos");
+      tx.oncomplete = () => { open.result.close(); done(request.result); };
+      tx.onerror = tx.onabort = () => { open.result.close(); fail(tx.error); };
+    };
+  });
+}
+
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(data)); return true; }
+  try { localStorage.setItem(KEY, JSON.stringify(inDatabase ? { ...data, photos: {} } : data)); return true; }
   catch { $("status").textContent = L("Could not save in this browser. Use Back up to keep your data.", "Bu tarayıcıya kaydedilemedi. Verilerinizi korumak için Yedekle'yi kullanın."); return false; }
+}
+// Call this when photos were added or removed.
+async function savePhotos() {
+  if (!databaseBroken) {
+    try { await database(data.photos); inDatabase = true; } catch { inDatabase = false; }
+  }
+  return save();
 }
 
 // ---------- settings ----------
@@ -81,6 +105,7 @@ function toRecord(t) {
     minute: m ? +m[4] * 60 + +m[5] : null,
     orient: orientation(t),
     focal: round(positive(t.FocalLength)),
+    focal35: round(positive(t.FocalLengthIn35mmFormat), 0),
     aperture: round(positive(t.FNumber)),
     shutter: positive(t.ExposureTime),
     iso: positive(Array.isArray(t.ISO) ? t.ISO[0] : t.ISO),
@@ -92,7 +117,7 @@ function toRecord(t) {
 
 // ---------- our own reader, for RAW files the library cannot manage ----------
 const TAGS = { 0x10f: "Make", 0x110: "Model", 0x112: "Orientation", 0x829a: "ExposureTime", 0x829d: "FNumber", 0x8827: "ISO",
-  0x9003: "DateTimeOriginal", 0x9004: "CreateDate", 0x920a: "FocalLength", 0xa002: "ExifImageWidth", 0xa003: "ExifImageHeight" };
+  0x9003: "DateTimeOriginal", 0x9004: "CreateDate", 0x920a: "FocalLength", 0xa405: "FocalLengthIn35mmFormat", 0xa002: "ExifImageWidth", 0xa003: "ExifImageHeight" };
 const bytes = async (blob, at, n) => new DataView(await blob.slice(at, at + n).arrayBuffer());
 const textOf = (view) => new TextDecoder("latin1").decode(view);
 
@@ -166,6 +191,7 @@ async function recordFrom(source) {
 }
 
 async function addFiles(list) {
+  await ready;
   if (!window.exifr) { $("status").textContent = L("The photo reader did not load. Check your connection and refresh.", "Fotoğraf okuyucu yüklenemedi. Bağlantınızı kontrol edip sayfayı yenileyin."); return; }
   if (demo) demo = null;
   let added = 0, repeat = 0, updated = 0, unread = 0;
@@ -208,7 +234,7 @@ async function addFiles(list) {
   const names = failed.slice(0, 3).join(", ") + (failed.length > 3 ? "…" : "");
   if (unread) parts.push(L(`${unread} had no readable settings (${names})`, `${unread} dosyada okunabilir ayar yok (${names})`));
   $("status").textContent = parts.join(" · ");
-  save();
+  await savePhotos();
   render();
 }
 
@@ -397,8 +423,10 @@ function drawChart(s, photos, unit, span) {
     skipsEmpty(unit) ? L("Days without photos are left out.", "Fotoğrafsız günler gösterilmez.") : "",
     unit === "hour" ? "" : how].filter(Boolean).join(" ");
 
+  const short = s?.id === "focal" && used.some((p) => equivalent(p.focal));
+  const meaning = short ? L(" ≈ is the 35 mm equivalent: the same view on a full-frame camera.", " ≈, 35 mm eşdeğeridir: tam kare kameradaki aynı görüş açısı.") : "";
   $("chartTitle").innerHTML = title;
-  $("chartNote").textContent = groups.size ? note : "";
+  $("chartNote").textContent = groups.size ? note + meaning : "";
   $("chart").innerHTML = groups.size
     ? plot(groups, series, buckets, UNITS[unit].label, { share: prefs.measure === "share", open: unit !== "hour" })
     : `<p class="muted">${emptyLine(photos.length)}</p>`;
@@ -480,6 +508,14 @@ document.addEventListener("click", (e) => {
 });
 addEventListener("scroll", () => (tip.hidden = true), { passive: true });
 
+// What a focal length would look like on a full-frame camera, when that is noticeably different.
+let onShow = []; // the photos the page is showing
+function equivalent(focal) {
+  const found = counts(onShow.filter((p) => p.focal === focal && p.focal35).map((p) => p.focal35))[0]?.[0];
+  return found && Math.abs(found - focal) >= 2 ? found : null;
+}
+const eqMark = (s, v) => (s?.id === "focal" && equivalent(v) ? ` <small class="eq">≈${equivalent(v)} mm</small>` : "");
+
 // ---------- most used, in the same groups and colours as the graph ----------
 let otherOpen = false; // "Other" stays open when the page redraws
 const barRow = (label, n, max, colour, total) =>
@@ -491,10 +527,11 @@ function showBreakdown(s, values) {
   const rows = series.map((p) => [p, values.filter(p.has).length]);
   const max = Math.max(...rows.map(([, n]) => n)), total = values.length;
   const row = (label, n, colour) => barRow(label, n, max, colour, total);
-  $("top").innerHTML = `<p class='muted'>${s ? L("Most used", "En çok kullanılan") : L("Devices used", "Kullanılan cihazlar")}</p>` + rows.map(([p, n]) => !p.other
-    ? `<div class="bar">${row(p.label, n, p.colour)}</div>`
+  const marks = list.slice(0, series.length).map(([v]) => eqMark(s, v));
+  $("top").innerHTML = `<p class='muted'>${s ? L("Most used", "En çok kullanılan") : L("Devices used", "Kullanılan cihazlar")}</p>` + rows.map(([p, n], i) => !p.other
+    ? `<div class="bar">${row(p.label + marks[i], n, p.colour)}</div>`
     : `<details class="range" ${otherOpen ? "open" : ""}><summary class="bar">${row(p.label, n, p.colour)}</summary>
-       <div class="exact">${list.slice(4).map(([v, c]) => `<div class="bar">${row(s ? s.fmt(v) : esc(deviceName(v)), c, p.colour)}</div>`).join("")}</div></details>`).join("");
+       <div class="exact">${list.slice(4).map(([v, c]) => `<div class="bar">${row(s ? s.fmt(v) + eqMark(s, v) : esc(deviceName(v)), c, p.colour)}</div>`).join("")}</div></details>`).join("");
 }
 // toggle does not bubble, so listen on the way down.
 $("top").addEventListener("toggle", (e) => { if (e.target.matches("details.range")) otherOpen = e.target.open; }, true);
@@ -558,10 +595,11 @@ function render() {
   const usable = SETTINGS.filter((s) => (!s.only || (s.only === "drone" ? source === "drone" : source !== "drone")) && photos.some((p) => p[s.id] != null));
   if (!usable.some((s) => s.id === selected)) selected = null;
 
+  onShow = photos;
   $("tiles").innerHTML = usable.map((s) => {
     const [value] = counts(photos.map((p) => p[s.id]).filter((v) => v != null))[0];
     return `<button class="tile ${s.id === selected ? "on" : ""}" data-id="${s.id}" aria-pressed="${s.id === selected}">
-      <span>${s.name}</span><strong>${s.fmt(value)}</strong></button>`;
+      <span>${s.name}</span><strong>${s.fmt(value)}</strong>${eqMark(s, value)}</button>`;
   }).join("");
 
   const s = usable.find((x) => x.id === selected);
@@ -629,10 +667,10 @@ function sample() {
   const cameras = [
     { device: "Sample mirrorless", focal: null, aperture: null, share: 3 },
     { device: "Sample compact", focal: 28, aperture: 2.8, share: 2 },
-    { device: "Sample phone", focal: 6.9, aperture: 1.8, share: 1 },
+    { device: "Sample phone", focal: 6.9, focal35: 24, aperture: 1.8, share: 1 },
   ].flatMap((c) => Array(c.share).fill(c));
   const drones = [
-    { device: "DJI (sample mini)", focal: 6.7, aperture: 1.7 },
+    { device: "DJI (sample mini)", focal: 6.7, focal35: 24, aperture: 1.7 },
     { device: "DJI (sample air)", focal: 24, aperture: 2.8 },
     { device: "DJI (sample FPV)", focal: 12.7, aperture: 2.8 },
   ];
@@ -650,6 +688,7 @@ function sample() {
         date, minute, hour: Math.floor(minute / 60),
         orient: drone ? "Landscape" : pick(["Landscape", "Landscape", "Portrait"]),
         focal: gear.focal ?? pick(who.focal),
+        focal35: gear.focal35 ?? null,
         aperture: gear.aperture ?? pick(who.aperture),
         shutter: pick(who.shutter),
         iso: pick(who.iso),
@@ -835,12 +874,14 @@ $("backup").onclick = () => {
 $("restore").onchange = async (e) => {
   try {
     const inData = JSON.parse(await e.target.files[0].text());
+    await ready;
     if (!inData || typeof inData.photos !== "object") throw new Error();
     for (const [id, p] of Object.entries(inData.photos)) {
       const rec = { device: String(p.device), date: /^\d{4}-\d\d-\d\d$/.test(p.date) ? p.date : null };
       SETTINGS.forEach((s) => (rec[s.id] = typeof p[s.id] === "number" ? p[s.id] : null));
       rec.orient = ["Landscape", "Portrait", "Square"].includes(p.orient) ? p.orient : null;
       rec.minute = typeof p.minute === "number" ? p.minute : null;
+      rec.focal35 = typeof p.focal35 === "number" ? p.focal35 : null;
       data.photos[id] = rec;
     }
     for (const [d, t] of Object.entries(inData.types || {})) if (t === "drone" || t === "camera") data.types[d] = t;
@@ -857,7 +898,7 @@ $("restore").onchange = async (e) => {
     data.themes = mergeThemes(data.themes, inData.themes);
     tidyLibrary();
     demo = null;
-    if (save()) $("status").textContent = L("Backup restored.", "Yedek geri yüklendi.");
+    if (await savePhotos()) $("status").textContent = L("Backup restored.", "Yedek geri yüklendi.");
     render(); renderQuests();
     window.onReset?.();
   } catch { $("status").textContent = L("That file is not a valid backup.", "Bu dosya geçerli bir yedek değil."); }
@@ -900,8 +941,19 @@ addEventListener("resize", () => {
   drawnWidth = innerWidth;
   render();
 });
-if (tidyLibrary()) save(); // tidy what earlier versions saved
 render();
 renderQuests();
 
 $("statusClose").onclick = () => { $("status").textContent = ""; };
+
+// Fetch the photos, then draw again. Photos saved by earlier versions move to the database here.
+const ready = (async () => {
+  try {
+    const stored = await database();
+    inDatabase = Boolean(stored);
+    const moving = Object.keys(data.photos).length > 0;
+    data.photos = { ...stored, ...data.photos };
+    if (tidyLibrary() || moving) await savePhotos();
+  } catch { databaseBroken = true; tidyLibrary(); }
+  render();
+})();
