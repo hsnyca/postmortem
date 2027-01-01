@@ -24,6 +24,10 @@ function database(value) { // reads the photos, or writes them when a value is g
   });
 }
 
+// Open at the top. Browsers otherwise jump back to where you were, which on a phone is often the bottom.
+history.scrollRestoration = "manual";
+addEventListener("load", () => scrollTo(0, 0));
+
 function save() {
   try { localStorage.setItem(KEY, JSON.stringify(inDatabase ? { ...data, photos: {} } : data)); return true; }
   catch { $("status").textContent = L("Could not save in this browser. Use Back up to keep your data.", "Bu tarayıcıya kaydedilemedi. Verilerinizi korumak için Yedekle'yi kullanın."); return false; }

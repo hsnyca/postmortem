@@ -363,3 +363,6 @@ html.still *, html.still *::before, html.still *::after, html.still dialog::back
 .eq { color: var(--muted); font-size: .8rem; font-weight: 400; }
 .tile .eq { display: block; }
 @media (max-width: 759px) { #top .eq { display: block; } }
+#eraseDevices:not(:empty) { margin-top: 8px; }
+#eraseDevices p { margin: 0; }
+#eraseDevices .pick { padding: 4px 0; font-size: .9rem; }

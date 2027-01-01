@@ -170,6 +170,15 @@ $("motion").onclick = () => {
 const eraseBoxes = () => [...document.querySelectorAll("#eraseDialog [data-erase]")];
 const ticked = (what) => document.querySelector(`#eraseDialog [data-erase="${what}"]`).checked;
 
+// One tick box per saved device, all ticked at first. Not shown when there is only one.
+function listEraseDevices() {
+  const found = counts(Object.values(data.photos).map((p) => p.device));
+  $("eraseDevices").innerHTML = found.length < 2 ? "" : `<p class="muted small">${L("From these devices:", "Şu cihazlardan:")}</p>` +
+    found.map(([d, n]) => `<label class="pick"><input type="checkbox" data-which="${esc(d)}" checked> <span>${esc(deviceName(d))} <span class="muted">${n}</span></span></label>`).join("");
+}
+const deviceBoxes = () => [...document.querySelectorAll("#eraseDevices input")];
+const droppedDevices = () => new Set(deviceBoxes().filter((b) => !b.checked).map((b) => b.dataset.which));
+
 // The saved photos that fall in the chosen period. Undated ones only go with "All photos".
 function photosToErase() {
   const when = $("eraseWhen").value, now = new Date(), today = iso(now);
@@ -182,7 +191,8 @@ function photosToErase() {
     year: (d) => d >= year, older: (d) => d && d < year,
     dates: (d) => Boolean(d && (from || to)) && (!from || d >= from) && (!to || d <= to),
   }[when];
-  return Object.keys(data.photos).filter((id) => fits(data.photos[id].date));
+  const skip = droppedDevices();
+  return Object.keys(data.photos).filter((id) => !skip.has(data.photos[id].device) && fits(data.photos[id].date));
 }
 
 function eraseState() {
@@ -191,7 +201,7 @@ function eraseState() {
   if ($("eraseDates").hidden) $("calendar").hidden = true;
   const n = photosToErase().length;
   $("eraseCount").textContent = L(`${n} of ${Object.keys(data.photos).length} saved photos`, `${Object.keys(data.photos).length} kayıtlı fotoğrafın ${n} tanesi`);
-  $("eraseEvery").checked = eraseBoxes().every((b) => b.checked) && $("eraseWhen").value === "all";
+  $("eraseEvery").checked = eraseBoxes().every((b) => b.checked) && $("eraseWhen").value === "all" && !droppedDevices().size;
   $("eraseGo").disabled = !eraseBoxes().some((b) => b.checked && (b.dataset.erase !== "photos" || n));
 }
 window.onDatePicked = () => { if ($("eraseDialog").open) eraseState(); };
@@ -200,17 +210,18 @@ $("clear").onclick = () => {
   drawer(false);
   eraseBoxes().forEach((b) => (b.checked = false));
   $("eraseWhen").value = "all";
+  listEraseDevices();
   for (const [id, label] of [["eraseFrom", L("From", "Başlangıç")], ["eraseTo", L("To", "Bitiş")]]) { $(id).value = ""; $(id).textContent = label; }
   eraseState();
   $("eraseDialog").showModal();
 };
 $("eraseDialog").addEventListener("change", (e) => {
-  if (e.target.id === "eraseEvery") { eraseBoxes().forEach((b) => (b.checked = e.target.checked)); $("eraseWhen").value = "all"; }
-  if (!e.target.closest("#calendar")) eraseState();
+  if (e.target.id === "eraseEvery") { eraseBoxes().forEach((b) => (b.checked = e.target.checked)); $("eraseWhen").value = "all"; deviceBoxes().forEach((b) => (b.checked = true)); }
+  if (!e.target.closest("#calendar")) blend(eraseState); // the extra choices fade in and out
 });
 // The themed calendar is shared: it moves into this window for the two dates, then back.
 for (const id of ["eraseFrom", "eraseTo"]) {
-  $(id).onclick = () => {
+  $(id).onclick = () => blend(() => {
     const calendar = $("calendar");
     if (!calendar.hidden && field === $(id)) { calendar.hidden = true; return; }
     $("eraseDates").append(calendar);
@@ -218,15 +229,16 @@ for (const id of ["eraseFrom", "eraseTo"]) {
     view = field.value ? new Date(field.value + "T00:00") : new Date();
     drawCalendar();
     calendar.hidden = false;
-  };
+  });
 }
 $("eraseDialog").addEventListener("close", () => { $("calendar").hidden = true; $("custom").append($("calendar")); });
 $("eraseCancel").onclick = () => $("eraseDialog").close();
 $("eraseBackup").onclick = () => $("backup").click();
 $("eraseGo").onclick = () => {
   const photos = ticked("photos") ? photosToErase() : [];
+  const from = droppedDevices().size ? ` (${deviceBoxes().filter((b) => b.checked).map((b) => deviceName(b.dataset.which)).join(", ")})` : "";
   const what = [
-    photos.length && L(`${photos.length} photo${photos.length === 1 ? "" : "s"}`, `${photos.length} fotoğraf`),
+    photos.length && L(`${photos.length} photo${photos.length === 1 ? "" : "s"}`, `${photos.length} fotoğraf`) + from,
     ticked("notes") && L("notes", "notlar"), ticked("quests") && L("quests and achievements", "görevler ve başarılar"),
     ticked("themes") && L("your themes", "temalarınız"), ticked("place") && L("saved city", "kayıtlı şehir"),
   ].filter(Boolean).join(", ");

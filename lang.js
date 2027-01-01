@@ -55,6 +55,7 @@ const TR = {
   "Custom theme": "Özel tema", "Your theme": "Temanız", "Name": "Ad", "Accent": "Vurgu", "Background": "Arka plan", "Panels": "Paneller", "Save": "Kaydet", "Cancel": "Vazgeç",
   "Changelog": "Sürüm notları",
   // release notes
+  "Erase photos by device. The page opens at the top.": "Fotoğrafları cihaza göre silme. Sayfa en üstten açılıyor.",
   "Fixed a black screen on slow loads. Windows and language switching fade.": "Yavaş yüklemede oluşan siyah ekran düzeltildi. Pencereler ve dil değişimi yumuşak geçişli.",
   "Room for far more photos. 35 mm equivalent shown where it differs.": "Çok daha fazla fotoğrafa yer. Farklıysa 35 mm eşdeğeri gösteriliyor.",
   "Choose what to erase. RAW+JPEG pairs count once, tidier camera names.": "Neyin silineceğini seçin. RAW+JPEG çiftleri bir kez sayılıyor, kamera adları daha düzgün.",
