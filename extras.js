@@ -170,10 +170,10 @@ $("motion").onclick = () => {
 const eraseBoxes = () => [...document.querySelectorAll("#eraseDialog [data-erase]")];
 const ticked = (what) => document.querySelector(`#eraseDialog [data-erase="${what}"]`).checked;
 
-// One tick box per saved device, all ticked at first. Not shown when there is only one.
+// One tick box per saved device, all ticked at first.
 function listEraseDevices() {
   const found = counts(Object.values(data.photos).map((p) => p.device));
-  $("eraseDevices").innerHTML = found.length < 2 ? "" : `<p class="muted small">${L("From these devices:", "Şu cihazlardan:")}</p>` +
+  $("eraseDevices").innerHTML = !found.length ? "" : `<p class="muted small">${L("From these devices:", "Şu cihazlardan:")}</p>` +
     found.map(([d, n]) => `<label class="pick"><input type="checkbox" data-which="${esc(d)}" checked> <span>${esc(deviceName(d))} <span class="muted">${n}</span></span></label>`).join("");
 }
 const deviceBoxes = () => [...document.querySelectorAll("#eraseDevices input")];
@@ -200,7 +200,9 @@ function eraseState() {
   $("eraseDates").hidden = $("eraseWhen").value !== "dates";
   if ($("eraseDates").hidden) $("calendar").hidden = true;
   const n = photosToErase().length;
-  $("eraseCount").textContent = L(`${n} of ${Object.keys(data.photos).length} saved photos`, `${Object.keys(data.photos).length} kayıtlı fotoğrafın ${n} tanesi`);
+  const total = Object.keys(data.photos).length;
+  $("eraseCount").textContent = total ? L(`${n} of ${total} saved photos`, `${total} kayıtlı fotoğrafın ${n} tanesi`)
+    : L("No saved photos yet, so no devices to choose. Sample data is never saved.", "Henüz kayıtlı fotoğraf yok, bu yüzden seçilecek cihaz da yok. Örnek veriler kaydedilmez.");
   $("eraseEvery").checked = eraseBoxes().every((b) => b.checked) && $("eraseWhen").value === "all" && !droppedDevices().size;
   $("eraseGo").disabled = !eraseBoxes().some((b) => b.checked && (b.dataset.erase !== "photos" || n));
 }
