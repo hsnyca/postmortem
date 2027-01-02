@@ -85,7 +85,9 @@ function tidyLibrary() {
   let changed = false;
   for (const [id, p] of Object.entries(data.photos)) {
     const name = fileOf(id), device = tidyName(p.device);
-    const next = name ? [...id.split("|").slice(0, -1), device].join("|") : id;
+    const parts = id.split("|");
+    if (p.date && !realDate(p.date)) { parts[2] = ""; p.date = p.hour = p.minute = null; changed = true; }
+    const next = name ? [...parts.slice(0, -1), device].join("|") : id;
     if (device !== p.device) { p.device = device; changed = true; }
     const key = name && shotKey(name, p), twin = key && shots.get(key);
     if (twin && ending(twin.name) !== ending(name)) { fill(twin.rec, p); changed = true; continue; }
@@ -97,16 +99,19 @@ function tidyLibrary() {
   return changed;
 }
 
+// A camera whose clock was never set writes zeros; such a photo has no date.
+const realDate = (d) => /^(19[7-9]\d|2\d{3})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(d);
 function toRecord(t) {
   const taken = t.DateTimeOriginal || t.CreateDate;
   // EXIF text looks like "2026:12:26 16:11:05"; keep the camera's own clock.
   const m = /^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d):(\d\d)/.exec(taken || "");
   const device = tidyName([t.Make, t.Model].filter(Boolean).join(" ")) || "Unknown device";
+  const date = m && realDate(`${m[1]}-${m[2]}-${m[3]}`) ? `${m[1]}-${m[2]}-${m[3]}` : null;
   const rec = {
     device,
-    date: m ? `${m[1]}-${m[2]}-${m[3]}` : null,
-    hour: m ? +m[4] : null,
-    minute: m ? +m[4] * 60 + +m[5] : null,
+    date,
+    hour: date ? +m[4] : null,
+    minute: date ? +m[4] * 60 + +m[5] : null,
     orient: orientation(t),
     focal: round(positive(t.FocalLength)),
     focal35: round(positive(t.FocalLengthIn35mmFormat), 0),
@@ -227,7 +232,7 @@ async function addFiles(list) {
       if (!old && twin && ending(twin.name) !== ending(file.name)) { fill(twin.rec, rec); pairs++; continue; }
       if (key) shots.set(key, { name: file.name, rec });
       // Adding a photo again fills in details that older versions did not save.
-      if (!old) added++; else if (JSON.stringify(old) !== JSON.stringify(rec)) updated++; else repeat++;
+      if (!old) added++; else if (Object.keys(rec).some((k) => old[k] !== rec[k])) updated++; else repeat++;
       data.photos[id] = rec;
     } catch { unread++; failed.push(file.name); }
   }
@@ -514,8 +519,15 @@ addEventListener("scroll", () => (tip.hidden = true), { passive: true });
 
 // What a focal length would look like on a full-frame camera, when that is noticeably different.
 let onShow = []; // the photos the page is showing
+let lenses = null, lensesFor = null; // worked out once for those photos
 function equivalent(focal) {
-  const found = counts(onShow.filter((p) => p.focal === focal && p.focal35).map((p) => p.focal35))[0]?.[0];
+  if (lensesFor !== onShow) {
+    const seen = new Map();
+    for (const p of onShow) if (p.focal35) (seen.get(p.focal) || seen.set(p.focal, []).get(p.focal)).push(p.focal35);
+    lenses = new Map([...seen].map(([f, list]) => [f, counts(list)[0][0]]));
+    lensesFor = onShow;
+  }
+  const found = lenses.get(focal);
   return found && Math.abs(found - focal) >= 2 ? found : null;
 }
 const eqMark = (s, v) => (s?.id === "focal" && equivalent(v) ? ` <small class="eq">≈${equivalent(v)} mm</small>` : "");
@@ -544,11 +556,12 @@ $("top").addEventListener("toggle", (e) => { if (e.target.matches("details.range
 function onThisDay() {
   const line = $("onThisDay"), now = new Date();
   const photos = Object.values(demo || data.photos).filter((p) => p.date);
+  const days = photos.map((p) => dayIndex(p.date));
   const oldest = photos.reduce((a, p) => Math.min(a, +p.date.slice(0, 4)), now.getFullYear());
   for (const spread of [0, 3]) {
     for (let ago = 1; ago <= now.getFullYear() - oldest; ago++) {
       const day = dayIndex(iso(new Date(now.getFullYear() - ago, now.getMonth(), now.getDate())));
-      const found = photos.filter((p) => Math.abs(dayIndex(p.date) - day) <= spread);
+      const found = photos.filter((p, i) => Math.abs(days[i] - day) <= spread);
       if (!found.length) continue;
       const top = (k) => counts(found.map((p) => p[k]).filter((v) => v != null))[0]?.[0];
       const focal = top("focal"), hour = top("hour");
@@ -881,7 +894,7 @@ $("restore").onchange = async (e) => {
     await ready;
     if (!inData || typeof inData.photos !== "object") throw new Error();
     for (const [id, p] of Object.entries(inData.photos)) {
-      const rec = { device: String(p.device), date: /^\d{4}-\d\d-\d\d$/.test(p.date) ? p.date : null };
+      const rec = { device: String(p.device), date: realDate(p.date) ? p.date : null };
       SETTINGS.forEach((s) => (rec[s.id] = typeof p[s.id] === "number" ? p[s.id] : null));
       rec.orient = ["Landscape", "Portrait", "Square"].includes(p.orient) ? p.orient : null;
       rec.minute = typeof p.minute === "number" ? p.minute : null;
