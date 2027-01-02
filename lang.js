@@ -55,6 +55,7 @@ const TR = {
   "Custom theme": "Özel tema", "Your theme": "Temanız", "Name": "Ad", "Accent": "Vurgu", "Background": "Arka plan", "Panels": "Paneller", "Save": "Kaydet", "Cancel": "Vazgeç",
   "Changelog": "Sürüm notları",
   // release notes
+  "Big imports are saved as they go. Your data is better protected. The photo reader now comes with the app.": "Büyük içe aktarmalar ilerledikçe kaydediliyor. Verileriniz daha iyi korunuyor. Fotoğraf okuyucu artık uygulamayla birlikte geliyor.",
   "Faster focal length graph. Dates from unset camera clocks are ignored.": "Odak uzaklığı grafiği hızlandı. Ayarlanmamış kamera saatinden gelen tarihler yok sayılıyor.",
   "Erase photos by device. The page opens at the top.": "Fotoğrafları cihaza göre silme. Sayfa en üstten açılıyor.",
   "Fixed a black screen on slow loads. Windows and language switching fade.": "Yavaş yüklemede oluşan siyah ekran düzeltildi. Pencereler ve dil değişimi yumuşak geçişli.",

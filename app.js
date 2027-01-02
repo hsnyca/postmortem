@@ -199,6 +199,16 @@ async function recordFrom(source) {
   return toRecord(await readRaw(source));
 }
 
+// Browsers may clear a site's data when space runs low. Ask them not to, once.
+// (Firefox shows a small permission window for this.)
+async function keepData() {
+  try {
+    if (localStorage.getItem(KEY + ".persist") || (await navigator.storage.persisted())) return;
+    localStorage.setItem(KEY + ".persist", "asked");
+    await navigator.storage.persist();
+  } catch {}
+}
+
 async function addFiles(list) {
   await ready;
   if (!window.exifr) { $("status").textContent = L("The photo reader did not load. Check your connection and refresh.", "Fotoğraf okuyucu yüklenemedi. Bağlantınızı kontrol edip sayfayı yenileyin."); return; }
@@ -213,6 +223,8 @@ async function addFiles(list) {
   }
   const files = [...list];
   for (const [i, file] of files.entries()) {
+    // Save along the way, so closing the tab during a big import loses very little.
+    if (i && i % 200 === 0) await savePhotos();
     $("status").textContent = L(`Reading ${i + 1} of ${files.length}…`, `Okunuyor: ${i + 1} / ${files.length}…`);
     try {
       const picture = await pictureIn(file);
@@ -245,6 +257,7 @@ async function addFiles(list) {
   $("status").textContent = parts.join(" · ");
   await savePhotos();
   render();
+  if (added) keepData();
 }
 
 // ---------- report ----------

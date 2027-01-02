@@ -1,7 +1,8 @@
 // Fresh files when online, saved copies when offline. Forecasts are never cached.
 const CACHE = "postmortem";
 const FILES = ["./", "index.html", "style.css", "config.js", "lang.js", "app.js", "side.js", "custom.js", "extras.js",
-  "manifest.webmanifest", "icon-192.png", "https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/full.umd.js"];
+  "manifest.webmanifest", "icon-192.png", "full.umd.js",
+  "https://cdn.jsdelivr.net/npm/exifr@7.1.3/dist/full.umd.js"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => Promise.allSettled(FILES.map((f) =>
